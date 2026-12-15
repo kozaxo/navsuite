@@ -15,13 +15,13 @@ class Observables:
     system: NDArray
     prn: NDArray
     signal: NDArray
-    pranges: NDArray[np.float128]
-    prange_sigmas: NDArray[np.float128]
-    prange_rates: NDArray[np.float128]
-    prange_rate_sigmas: NDArray[np.float128]
-    cn0: NDArray[np.float128]
-    sv_pos: NDArray[np.float128]
-    sv_vel: NDArray[np.float128]
+    pranges: NDArray[np.float64]
+    prange_sigmas: NDArray[np.float64]
+    prange_rates: NDArray[np.float64]
+    prange_rate_sigmas: NDArray[np.float64]
+    cn0: NDArray[np.float64]
+    sv_pos: NDArray[np.float64]
+    sv_vel: NDArray[np.float64]
 
     def apply_indices(self, indices: NDArray):
         for field in fields(self):
