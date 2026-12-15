@@ -148,7 +148,7 @@ def _build_hover_strings(geodata):
     return hover_string
 
 
-def test():
+def _demo():
     trajectory = load_sample_trajectory(trajectory_name="flight_usa_sdx_01s_onego")
 
     lla0 = enu2geodetic(
@@ -191,4 +191,4 @@ def test():
 
 
 if __name__ == "__main__":
-    test()
+    _demo()

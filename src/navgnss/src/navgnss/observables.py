@@ -1,7 +1,11 @@
 from dataclasses import dataclass, fields, replace
 
 import numpy as np
-from aspn23_lcm import measurement_satnav_with_sv_data
+from aspn23_lcm import (
+    measurement_satnav_with_sv_data,
+    type_satnav_satellite_system,
+    type_satnav_signal_descriptor,
+)
 from navtools.constants import SPEED_OF_LIGHT
 from numpy.typing import NDArray
 
@@ -11,13 +15,13 @@ class Observables:
     system: NDArray
     prn: NDArray
     signal: NDArray
-    pranges: NDArray[np.float128]
-    prange_sigmas: NDArray[np.float128]
-    prange_rates: NDArray[np.float128]
-    prange_rate_sigmas: NDArray[np.float128]
-    cn0: NDArray[np.float128]
-    sv_pos: NDArray[np.float128]
-    sv_vel: NDArray[np.float128]
+    pranges: NDArray[np.float64]
+    prange_sigmas: NDArray[np.float64]
+    prange_rates: NDArray[np.float64]
+    prange_rate_sigmas: NDArray[np.float64]
+    cn0: NDArray[np.float64]
+    sv_pos: NDArray[np.float64]
+    sv_vel: NDArray[np.float64]
 
     def apply_indices(self, indices: NDArray):
         for field in fields(self):
@@ -27,6 +31,24 @@ class Observables:
                 setattr(self, field.name, arr[indices])
 
         return self
+
+
+def _enum_names(lcm_type, prefix: str) -> dict[int, str]:
+    return {
+        value: name.removeprefix(prefix)
+        for name, value in vars(lcm_type).items()
+        if name.startswith(prefix)
+    }
+
+
+# ASPN enum value -> navgnss name: SYS_GPS -> "gps", signal L1C -> "L1C", LEO_KU -> "LEO_KU"
+SYSTEM_NAMES = {
+    k: v.lower()
+    for k, v in _enum_names(
+        type_satnav_satellite_system, "SATELLITE_SYSTEM_SYS_"
+    ).items()
+}
+SIGNAL_NAMES = _enum_names(type_satnav_signal_descriptor, "SIGNAL_DESCRIPTOR_")
 
 
 def aspn2observables(satnav_msg: measurement_satnav_with_sv_data):
@@ -42,20 +64,24 @@ def aspn2observables(satnav_msg: measurement_satnav_with_sv_data):
     sv_vel = []
 
     for obs, sv_data in zip(satnav_msg.obs, satnav_msg.sv_data):
-        systems.append(obs.satellite_system)
+        # unknown (newer) enum values are kept as their integer value
+        system = obs.satellite_system.satellite_system
+        signal = obs.signal_descriptor.signal_descriptor
+        systems.append(SYSTEM_NAMES.get(system, system))
         prns.append(obs.prn)
-        signals.append(obs.signal_descriptor)
+        signals.append(SIGNAL_NAMES.get(signal, signal))
 
         # unpack observables
         pranges.append(obs.pseudorange)
         prange_sigmas.append(np.sqrt(obs.pseudorange_variance))
 
         # convert ASPN pseudorange rates to actual pseudorange rates
+        prange_rate = obs.pseudorange_rate  # delta-range rates are already [m/s]
+        prange_rate_sigma = np.sqrt(obs.pseudorange_rate_variance)
         if obs.pseudorange_rate_type == obs.PSEUDORANGE_RATE_TYPE_PSR_RATE_DOPPLER:
-            prange_rate = obs.pseudorange_rate / -(obs.frequency / SPEED_OF_LIGHT)
-            prange_rate_sigma = np.sqrt(obs.pseudorange_rate_variance) / -(
-                obs.frequency / SPEED_OF_LIGHT
-            )
+            wavelength = SPEED_OF_LIGHT / obs.frequency  # Doppler [Hz] -> [m/s]
+            prange_rate = -obs.pseudorange_rate * wavelength
+            prange_rate_sigma = prange_rate_sigma * wavelength
 
         prange_rates.append(prange_rate)
         prange_rate_sigmas.append(prange_rate_sigma)
@@ -146,7 +172,7 @@ class ObservablePreprocessor:
                 f"No requested signals ({signals}) are availble in the filtered observables."
             )
 
-        self._filtered_observables = observables.apply_mask(mask=valid_mask)
+        self._filtered_observables = observables.apply_indices(indices=valid_mask)
 
     def _check_for_filtered_observables(self):
         if hasattr(self, "_filtered_observables"):

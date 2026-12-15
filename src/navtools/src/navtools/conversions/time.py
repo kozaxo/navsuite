@@ -3,9 +3,10 @@ __all__ = ["datetime2gps"]
 import datetime as dt
 
 import numpy as np
+from astropy.time import Time
 from numpy.typing import ArrayLike, NDArray
 
-from navtools.constants import GPS_EPOCH, SECONDS_PER_WEEK
+from navtools.constants import SECONDS_PER_WEEK
 
 
 def datetime2gps(
@@ -15,12 +16,13 @@ def datetime2gps(
     | tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]
 ):
     """
-    Convert a datetime or array of datetimes to GPS time.
+    Convert a UTC datetime or array of UTC datetimes to GPS time.
 
-    This function converts a single or multiple datetime objects to
-    GPS time, returning the GPS seconds, GPS week, and GPS time of week
-    (TOW). The conversion accounts for the GPS epoch starting on
-    January 6, 1980.
+    Returns the GPS seconds, GPS week, and GPS time of week (TOW). GPS time
+    counts from January 6, 1980 and does not apply leap seconds, so it runs
+    ahead of UTC by the leap seconds added since then (18 s since 2017).
+    Leap seconds come from astropy's IERS leap-second table, which astropy
+    refreshes when it expires, so leap seconds announced later are applied.
 
     Parameters
     ----------
@@ -40,26 +42,14 @@ def datetime2gps(
     -----
     The input datetime(s) are assumed to be in UTC. If a naive datetime
     (without timezone information) is provided, it is assumed to be in UTC.
+    Outputs are always arrays, also for a single datetime.
 
     Examples
     --------
     >>> from datetime import datetime
     >>> gps_seconds, gps_week, gps_tow = datetime2gps(datetime(2025, 7, 21, 17, 0, 0))
-    >>> gps_seconds
-    2350000000.0
-    >>> gps_week
-    1234
-    >>> gps_tow
-    567890.0
-
-    >>> from datetime import datetime
-    >>> gps_seconds, gps_week, gps_tow = datetime2gps([datetime(2025, 7, 21, 17, 0, 0), datetime(2025, 7, 22, 17, 0, 0)])
-    >>> gps_seconds
-    array([2350000000.0, 2350003600.0])
-    >>> gps_week
-    array([1234, 1234])
-    >>> gps_tow
-    array([567890.0, 567890.0])
+    >>> gps_seconds, gps_week, gps_tow
+    (array([1.43715242e+09]), array([2376]), array([147618.]))
     """
     datetime_array: np.ndarray = np.atleast_1d(datetime)
 
@@ -71,9 +61,8 @@ def datetime2gps(
         ]
     )
 
-    gps_seconds = np.array(
-        [(time - GPS_EPOCH).total_seconds() for time in datetime_array]
-    )
+    # astropy applies leap seconds from its IERS table, which it keeps current on its own
+    gps_seconds = np.atleast_1d(Time(list(datetime_array), scale="utc").gps)
     gps_week = np.floor(gps_seconds / SECONDS_PER_WEEK).astype(int)
     gps_tow = gps_seconds % SECONDS_PER_WEEK
 

@@ -8,10 +8,10 @@ dependencies = [
     "navsim", 
     "navgnss", 
     "navplot",
-    "lcm" # added to fix on macOS 15
+    "lcm>=1.5.3",
 ]
 readme = "README.md"
-requires-python = ">= 3.10"
+requires-python = ">=3.10"
 
 [build-system]
 requires = ["hatchling"]
@@ -31,7 +31,6 @@ navtools = { workspace = true }
 navsim = { workspace = true }
 navgnss = { workspace = true }
 navplot = { workspace = true }
-lcm = { git = "https://github.com/lcm-proj/lcm", marker = "sys_platform == 'darwin'"} # added to fix on macOS 15
 
 [dependency-groups]
 dev = [

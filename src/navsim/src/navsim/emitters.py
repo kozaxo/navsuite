@@ -1,10 +1,11 @@
 import datetime as dt
 import re
-import warnings
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import compress
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 import numpy as np
 from astropy.time import Time
@@ -14,13 +15,11 @@ from navtools.geodesy import GeodeticDatum
 from navtools.io import FileDownloader
 from navtools.io.parse import parse_sp3, parse_tle
 from numpy.typing import ArrayLike
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import CubicSpline
+from sgp4 import omm
 from sgp4.api import Satrec, SatrecArray
-from zoneinfo import ZoneInfo
 
 from navsim.conversions import teme2itrf
-
-MAX_PRN = 32767  # ASPN type_satnav_obs.prn is int16
 
 
 def norad_from_tle(line1: str) -> int:
@@ -32,14 +31,24 @@ def norad_from_tle(line1: str) -> int:
     return int(field)
 
 
-def leo_prn(norad: int) -> int:
-    """Run-independent int16 PRN for a LEO satellite: its NORAD catalog number folded into 1..32767.
+def parse_omm(file_path, min_inclination: float | None = None) -> dict[str, dict]:
+    """OMM XML field dicts by object name; unlike TLE, OMM carries 6-digit catalog numbers."""
+    entries = {
+        fields["OBJECT_NAME"].strip(): fields for fields in omm.parse_xml(file_path)
+    }
+    if min_inclination is None:
+        return entries
+    return {
+        name: fields
+        for name, fields in entries.items()
+        if float(fields["INCLINATION"]) >= abs(min_inclination)
+    }
 
-    shortcut: unique only while one constellation's in-orbit catalog numbers span < 32767 (true for
-    all supported constellations in 2026; Starlink spans ~25k). Collisions are detected and reported
-    in _download_tle_files; switch to a published PRN table if they start occurring.
-    """
-    return (norad - 1) % MAX_PRN + 1
+
+def satrec_from_omm(fields: dict) -> Satrec:
+    sat = Satrec()
+    omm.initialize(sat, fields)
+    return sat
 
 
 @dataclass
@@ -97,9 +106,6 @@ class SatelliteEmitters:
         "starlink": SupportedConstellation(
             eph_format="tle", eph_name="STARLINK", url_name="starlink", orbit_type="LEO"
         ),
-        "eutelsat": SupportedConstellation(
-            eph_format="tle", eph_name="EUTELSAT", url_name="eutelsat", orbit_type="LEO"
-        ),
         "kuiper": SupportedConstellation(
             eph_format="tle", eph_name="KUIPER", url_name="kuiper", orbit_type="LEO"
         ),
@@ -121,8 +127,8 @@ class SatelliteEmitters:
         """PRN of every loaded emitter, keyed by emitter id.
 
         PRNs are the same in every run: GNSS PRNs are the RINEX/SP3 satellite number (G01 -> 1,
-        J01 -> 1), and LEO PRNs are derived from the NORAD catalog number (see leo_prn). PRNs are
-        unique within a constellation, not across constellations.
+        J01 -> 1), and LEO PRNs are the NORAD catalog number. PRNs are unique within a
+        constellation, not across constellations.
         """
         return self._prns
 
@@ -133,7 +139,7 @@ class SatelliteEmitters:
         self._initialize_constellations(constellations=constellations)
 
         self._tle_ids = None
-        self._tle_lines = None
+        self._tle_satrecs = None
         self._sp3_ids = None
         self._sp3_states = None
         self._prns: dict[str, int] = {}
@@ -177,7 +183,7 @@ class SatelliteEmitters:
         if not self._tle_ids is None:
             valid_tle_mask = np.logical_not(np.isin(self._tle_ids, emitter_id))
             self._tle_ids = self._tle_ids[valid_tle_mask]
-            self._tle_lines = self._tle_lines[valid_tle_mask]
+            self._tle_satrecs = self._tle_satrecs[valid_tle_mask]
             self._build_tle_array()
 
         # sp3 removal
@@ -268,7 +274,7 @@ class SatelliteEmitters:
             raise ValueError(msg)
 
     def _process_tle(self, utc_time: Time, min_inclination: float | None):
-        if self._tle_lines is None:
+        if self._tle_satrecs is None:
             self._download_tle_files(min_inclination=min_inclination)
             self._build_tle_array()
 
@@ -301,9 +307,7 @@ class SatelliteEmitters:
         return emitters
 
     def _build_tle_array(self):
-        self._tle_array = SatrecArray(
-            [Satrec.twoline2rv(line[0], line[1]) for line in self._tle_lines]
-        )
+        self._tle_array = SatrecArray(list(self._tle_satrecs))
 
     def _process_sp3(self, utc_time: list[Time]):
         if self._sp3_states is None:
@@ -314,9 +318,10 @@ class SatelliteEmitters:
             time = states[0]
             xyz_clk = states[1]
 
-            pchip = PchipInterpolator(x=time, y=xyz_clk, extrapolate=True)
-            new_xyz_clk = np.atleast_2d(pchip(utc_time.gps))
-            new_dxyz_clk = np.atleast_2d(pchip(utc_time.gps, 1))
+            # a cubic spline's derivative matches SP3 velocities to ~0.1 mm/s; PCHIP was off by m/s
+            spline = CubicSpline(x=time, y=xyz_clk, extrapolate=True)
+            new_xyz_clk = np.atleast_2d(spline(utc_time.gps))
+            new_dxyz_clk = np.atleast_2d(spline(utc_time.gps, 1))
 
             emitters[emitter_id] = (
                 new_xyz_clk[:, :3],
@@ -326,60 +331,65 @@ class SatelliteEmitters:
         return emitters
 
     def _download_tle_files(self, min_inclination: float | None):
-        # download tles
-        urls = self._build_tle_urls()
-        files = self._downloader.download(
-            # keep <year>/<day>/ so TLEs for different dates don't share a cache entry
-            url=urls,
-            url_parent_depth=2,
-            progress_desc="Downloading TLE Ephemeris",
-        )
+        # name -> (NORAD catalog number, Satrec)
+        tle_entries: dict[str, tuple[int, Satrec]] = {}
 
-        files = files if isinstance(files, list) else [files]
-
-        # parse tles and append entries
-        tle_entries = {}
-        for file in files:
-            file_entries = parse_tle(file_path=file, min_inclination=min_inclination)
-            tle_entries.update(file_entries)
-
-        # (constellation, prn) -> (norad, emitter_id), to keep PRNs unique within a run
-        assigned: dict[tuple[str, int], tuple[int, str]] = {}
-        for emitter_id, lines in tle_entries.items():
-            cnst = self.get_constellation(emitter_id=emitter_id)
-
-            if cnst is None:
-                continue
-
-            norad = norad_from_tle(lines[0])
-            key = (cnst, leo_prn(norad))
-            if key in assigned and assigned[key][0] < norad:
-                continue  # keep the older satellite; reported below
-            assigned[key] = (norad, emitter_id)
-
-        kept = {emitter_id for _, emitter_id in assigned.values()}
-        skipped = [
-            emitter_id
-            for emitter_id in tle_entries
-            if emitter_id not in kept and self.get_constellation(emitter_id) is not None
-        ]
-        if skipped:
-            warnings.warn(
-                f"PRN collision: skipped {skipped}, whose NORAD-derived PRN matches an older "
-                "satellite in the same constellation.",
-                RuntimeWarning,
-                stacklevel=2,
+        # OMM first: since 2026-07-11 new satellites get 6-digit catalog numbers that TLEs can't hold
+        loaded = set()
+        for file in self._download_gp_files(extension="xml"):
+            try:
+                omm_entries = parse_omm(file, min_inclination=min_inclination)
+            except ET.ParseError:
+                continue  # empty or partial file: fall back to its TLE
+            tle_entries.update(
+                (name, (int(fields["NORAD_CAT_ID"]), satrec_from_omm(fields)))
+                for name, fields in omm_entries.items()
             )
+            loaded.add(file.stem)
 
+        # TLE for days without OMM data
+        urls = self._build_tle_urls(extension="tle", skip=loaded)
+        files = self._download_gp_files(extension="tle", skip=loaded)
+
+        # a missing day must not silently drop a constellation from the simulation
+        downloaded = {file.name for file in files}
+        missing = [url for url in urls if url.rsplit("/", 1)[-1] not in downloaded]
+        if missing:
+            raise RuntimeError(f"Could not download TLE ephemeris from: {missing}")
+
+        for file in files:
+            for name, (line1, line2) in parse_tle(
+                file_path=file, min_inclination=min_inclination
+            ).items():
+                tle_entries[name] = (
+                    norad_from_tle(line1),
+                    Satrec.twoline2rv(line1, line2),
+                )
+
+        # LEO PRN = NORAD catalog number: unique and the same in every run (ASPN prn is int32)
         tle_ids = []
-        tle_lines = []
-        for (_, prn), (_, emitter_id) in assigned.items():
+        tle_satrecs = []
+        for emitter_id, (norad, satrec) in tle_entries.items():
+            if self.get_constellation(emitter_id=emitter_id) is None:
+                continue
             tle_ids.append(emitter_id)
-            tle_lines.append(tle_entries[emitter_id])
-            self._prns[emitter_id] = prn
+            tle_satrecs.append(satrec)
+            self._prns[emitter_id] = norad
 
         self._tle_ids = np.array(tle_ids)
-        self._tle_lines = np.array(tle_lines)
+        self._tle_satrecs = np.array(tle_satrecs, dtype=object)
+
+    def _download_gp_files(self, extension: str, skip: set = frozenset()) -> list:
+        urls = self._build_tle_urls(extension=extension, skip=skip)
+        if not urls:
+            return []
+        files = self._downloader.download(
+            # keep <year>/<day>/ so files for different dates don't share a cache entry
+            url=urls,
+            url_parent_depth=2,
+            progress_desc=f"Downloading {extension.upper()} Ephemeris",
+        )
+        return files if isinstance(files, list) else [files]
 
     def _download_sp3_files(self):
         # download sp3s
@@ -389,6 +399,8 @@ class SatelliteEmitters:
         )
         files = files if isinstance(files, list) else [files]
         files = self._select_best_sp3_files(file_paths=files)
+        if not files:
+            raise RuntimeError(f"Could not download any SP3 ephemeris from: {urls}")
 
         valid_sp3_ids = [
             SatelliteEmitters.SUPPORTED_CONSTELLATIONS[c].eph_name
@@ -424,14 +436,15 @@ class SatelliteEmitters:
         # RINEX/SP3 satellite number, e.g. G01 -> 1
         self._prns.update({sp3_id: int(sp3_id[1:]) for sp3_id in sp3_entries})
 
-    def _build_tle_urls(self):
+    def _build_tle_urls(self, extension: str = "tle", skip: set = frozenset()):
         initial_time = self._initial_time.datetime.timetuple()
         year = initial_time.tm_year
         day = "%03d" % initial_time.tm_yday
 
         urls = [
-            f"{SatelliteEmitters.ORBITAL_DATA_URL}/{constellation.url_name}/{year}/{day}/{constellation.url_name}.tle"
+            f"{SatelliteEmitters.ORBITAL_DATA_URL}/{constellation.url_name}/{year}/{day}/{constellation.url_name}.{extension}"
             for constellation in self._tle_constellations.values()
+            if constellation.url_name not in skip
         ]
 
         return urls

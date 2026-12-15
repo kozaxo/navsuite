@@ -1,8 +1,14 @@
 name: Pre-Commit & Type Checking
 
 on:
-  - push
-  - pull_request
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   pre-commit:
@@ -10,25 +16,28 @@ jobs:
     # new repos/orgs default GITHUB_TOKEN to read-only; the commit step needs write
     permissions:
       contents: write
-    strategy:
-      matrix:
-        python-version: ["3.10"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          # PRs check out a detached merge commit; check out the branch so fixes can be pushed
+          ref: ${{ github.head_ref || github.ref }}
 
       # uv installs the .python-version interpreter itself; setup-python lacks builds for newer runner images
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: true
 
       - name: Install the project
         run: uv sync --locked --all-extras --dev
 
       - name: Cache pre-commit
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/pre-commit
-          key: pre-commit-|${{ matrix.python-version }}|${{ hashFiles('.pre-commit-config.yaml') }}
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml', '.python-version') }}
 
       - name: Run pre-commit hooks
         run: uvx pre-commit run --all-files
@@ -36,7 +45,7 @@ jobs:
       - name: Commit changes
         # fork PRs can't push back to this repo, whatever its owner
         if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: EndBug/add-and-commit@v9
+        uses: EndBug/add-and-commit@v11
         with:
           default_author: github_actions
           message: "Apply pre-commit changes"

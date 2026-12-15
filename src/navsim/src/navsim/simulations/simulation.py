@@ -114,7 +114,7 @@ def create_lcm_log_path(
     True
     """
     log_name = (
-        f"{initial_datetime.strftime('%Y-%m-%d_%H:%M:%SZ')}_{config_path.stem}.log"
+        f"{initial_datetime.strftime('%Y-%m-%d_%H-%M-%SZ')}_{config_path.stem}.log"
     )
     lcm_log_path = log_dir / log_name
     return lcm_log_path
