@@ -1,6 +1,5 @@
 import datetime as dt
 import re
-import warnings
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from dataclasses import dataclass
@@ -22,8 +21,6 @@ from sgp4.api import Satrec, SatrecArray
 
 from navsim.conversions import teme2itrf
 
-MAX_PRN = 32767  # ASPN type_satnav_obs.prn is int16
-
 
 def norad_from_tle(line1: str) -> int:
     """NORAD catalog number from TLE line 1, including Alpha-5 (A0000 = 100000, I and O unused)."""
@@ -32,16 +29,6 @@ def norad_from_tle(line1: str) -> int:
         letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"
         return (letters.index(field[0].upper()) + 10) * 10000 + int(field[1:])
     return int(field)
-
-
-def leo_prn(norad: int) -> int:
-    """Run-independent int16 PRN for a LEO satellite: its NORAD catalog number folded into 1..32767.
-
-    shortcut: unique only while one constellation's in-orbit catalog numbers span < 32767 (true for
-    all supported constellations in 2026; Starlink spans ~25k). Collisions are detected and reported
-    in _download_tle_files; switch to a published PRN table if they start occurring.
-    """
-    return (norad - 1) % MAX_PRN + 1
 
 
 def parse_omm(file_path, min_inclination: float | None = None) -> dict[str, dict]:
@@ -140,8 +127,8 @@ class SatelliteEmitters:
         """PRN of every loaded emitter, keyed by emitter id.
 
         PRNs are the same in every run: GNSS PRNs are the RINEX/SP3 satellite number (G01 -> 1,
-        J01 -> 1), and LEO PRNs are derived from the NORAD catalog number (see leo_prn). PRNs are
-        unique within a constellation, not across constellations.
+        J01 -> 1), and LEO PRNs are the NORAD catalog number. PRNs are unique within a
+        constellation, not across constellations.
         """
         return self._prns
 
@@ -379,39 +366,15 @@ class SatelliteEmitters:
                     Satrec.twoline2rv(line1, line2),
                 )
 
-        # (constellation, prn) -> (norad, emitter_id), to keep PRNs unique within a run
-        assigned: dict[tuple[str, int], tuple[int, str]] = {}
-        for emitter_id, (norad, _) in tle_entries.items():
-            cnst = self.get_constellation(emitter_id=emitter_id)
-
-            if cnst is None:
-                continue
-
-            key = (cnst, leo_prn(norad))
-            if key in assigned and assigned[key][0] < norad:
-                continue  # keep the older satellite; reported below
-            assigned[key] = (norad, emitter_id)
-
-        kept = {emitter_id for _, emitter_id in assigned.values()}
-        skipped = [
-            emitter_id
-            for emitter_id in tle_entries
-            if emitter_id not in kept and self.get_constellation(emitter_id) is not None
-        ]
-        if skipped:
-            warnings.warn(
-                f"PRN collision: skipped {skipped}, whose NORAD-derived PRN matches an older "
-                "satellite in the same constellation.",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-
+        # LEO PRN = NORAD catalog number: unique and the same in every run (ASPN prn is int32)
         tle_ids = []
         tle_satrecs = []
-        for (_, prn), (_, emitter_id) in assigned.items():
+        for emitter_id, (norad, satrec) in tle_entries.items():
+            if self.get_constellation(emitter_id=emitter_id) is None:
+                continue
             tle_ids.append(emitter_id)
-            tle_satrecs.append(tle_entries[emitter_id][1])
-            self._prns[emitter_id] = prn
+            tle_satrecs.append(satrec)
+            self._prns[emitter_id] = norad
 
         self._tle_ids = np.array(tle_ids)
         self._tle_satrecs = np.array(tle_satrecs, dtype=object)

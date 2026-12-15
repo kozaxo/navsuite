@@ -106,7 +106,7 @@ def test_message_contents():
         if o.satellite_system.satellite_system == SYS.SYS_STARLINK
     }
     assert starlink_prns <= set(sim._emitters.prns.values())
-    assert all(1 <= o.prn <= 32767 for o in first.obs)
+    assert all(1 <= o.prn < 2**31 for o in first.obs)  # ASPN prn is int32
 
 
 def test_pseudoranges_and_doppler_match_geometry():

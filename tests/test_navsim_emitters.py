@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from astropy.utils import iers
 from conftest import DATA, EPOCH
-from navsim.emitters import SatelliteEmitters, leo_prn
+from navsim.emitters import SatelliteEmitters
 from navtools.io import FileDownloader
 
 TIMES = [EPOCH + dt.timedelta(seconds=s) for s in (0, 60, 120)]
@@ -51,24 +51,26 @@ def test_leo_from_tle():
     later = SatelliteEmitters(constellations=["starlink", "iridium"])
     later.process(utc_timestamps=[EPOCH + dt.timedelta(hours=1)])
     assert later.prns == emitters.prns
-    assert all(1 <= prn <= 32767 for prn in emitters.prns.values())
+    assert all(1 <= prn < 2**31 for prn in emitters.prns.values())  # ASPN prn is int32
 
 
-def test_prn_collisions_keep_the_older_satellite(tmp_path, monkeypatch):
+def test_leo_prn_is_the_catalog_number(tmp_path, monkeypatch):
+    # 32767 apart: the old int16 fold gave both the same PRN and dropped the newer one
     lines = (DATA / "starlink.tle").read_text().splitlines()[:3]
+    norad = int(lines[1][2:7])
     clone = [
         lines[0] + "-CLONE",
-        lines[1][:2] + f"{int(lines[1][2:7]) + 32767:05d}" + lines[1][7:],
-        lines[2],
+        lines[1][:2] + f"{norad + 32767:05d}" + lines[1][7:],
+        lines[2][:2] + f"{norad + 32767:05d}" + lines[2][7:],
     ]
     tle = tmp_path / "starlink.tle"
     tle.write_text("\n".join(lines + clone) + "\n")
     monkeypatch.setattr("navtools.io.FileDownloader.download", lambda self, **_: tle)
 
     emitters = SatelliteEmitters(constellations=["starlink"])
-    with pytest.warns(RuntimeWarning, match="CLONE"):
-        states = emitters.process(utc_timestamps=TIMES)
-    assert list(states) == [lines[0].strip()]
+    states = emitters.process(utc_timestamps=TIMES)
+    assert emitters.prns == {lines[0].strip(): norad, clone[0].strip(): norad + 32767}
+    assert len(states) == 2
 
 
 def test_min_inclination_and_removal():
@@ -171,7 +173,7 @@ def test_omm_carries_6_digit_catalog_numbers():
     states = emitters.process(utc_timestamps=TIMES)
 
     assert set(states) == {"KUIPER-00008", "KUIPER-00009", "KUIPER-00535"}
-    assert emitters.get_prn("KUIPER-00535") == leo_prn(101459)
+    assert emitters.get_prn("KUIPER-00535") == 101459
     radius = np.linalg.norm(states["KUIPER-00535"][0], axis=1)
     assert np.all(
         (radius > 6.6e6) & (radius < 7.4e6)

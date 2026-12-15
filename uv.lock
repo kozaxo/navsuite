@@ -231,7 +231,7 @@ wheels = [
 [[package]]
 name = "aspn23"
 version = "1.0.0+leo"
-source = { git = "https://github.com/kozaxo/aspn-generated.git?subdirectory=aspn-py&rev=experimental%2Fleo_satnav#40b1da8d7780593002ea17e01f552684331db88d" }
+source = { git = "https://github.com/kozaxo/aspn-generated.git?subdirectory=aspn-py&rev=experimental%2Fleo_satnav#7369445a6ce3e46b4cd9cf4c467b7dc1ff12a4f0" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
@@ -241,12 +241,12 @@ dependencies = [
 [[package]]
 name = "aspn23-lcm"
 version = "2.0.1+leo"
-source = { git = "https://github.com/kozaxo/aspn-generated.git?subdirectory=lcm%2Fpython&rev=experimental%2Fleo_satnav#40b1da8d7780593002ea17e01f552684331db88d" }
+source = { git = "https://github.com/kozaxo/aspn-generated.git?subdirectory=lcm%2Fpython&rev=experimental%2Fleo_satnav#7369445a6ce3e46b4cd9cf4c467b7dc1ff12a4f0" }
 
 [[package]]
 name = "aspn23-lcm-conversions"
 version = "2.0.0+leo"
-source = { git = "https://github.com/kozaxo/aspn-generated.git?subdirectory=aspn23_lcm_conversions&rev=experimental%2Fleo_satnav#40b1da8d7780593002ea17e01f552684331db88d" }
+source = { git = "https://github.com/kozaxo/aspn-generated.git?subdirectory=aspn23_lcm_conversions&rev=experimental%2Fleo_satnav#7369445a6ce3e46b4cd9cf4c467b7dc1ff12a4f0" }
 dependencies = [
     { name = "aspn23" },
     { name = "aspn23-lcm" },

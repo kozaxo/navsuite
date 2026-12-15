@@ -22,15 +22,15 @@ aiohttp==3.14.5
     # via navtools
 aiosignal==1.4.0
     # via aiohttp
-aspn23 @ git+https://github.com/kozaxo/aspn-generated.git@40b1da8d7780593002ea17e01f552684331db88d#subdirectory=aspn-py
+aspn23 @ git+https://github.com/kozaxo/aspn-generated.git@7369445a6ce3e46b4cd9cf4c467b7dc1ff12a4f0#subdirectory=aspn-py
     # via
     #   aspn23-lcm-conversions
     #   navtools
-aspn23-lcm @ git+https://github.com/kozaxo/aspn-generated.git@40b1da8d7780593002ea17e01f552684331db88d#subdirectory=lcm/python
+aspn23-lcm @ git+https://github.com/kozaxo/aspn-generated.git@7369445a6ce3e46b4cd9cf4c467b7dc1ff12a4f0#subdirectory=lcm/python
     # via
     #   aspn23-lcm-conversions
     #   navtools
-aspn23-lcm-conversions @ git+https://github.com/kozaxo/aspn-generated.git@40b1da8d7780593002ea17e01f552684331db88d#subdirectory=aspn23_lcm_conversions
+aspn23-lcm-conversions @ git+https://github.com/kozaxo/aspn-generated.git@7369445a6ce3e46b4cd9cf4c467b7dc1ff12a4f0#subdirectory=aspn23_lcm_conversions
     # via navtools
 astropy==6.1.7 ; python_full_version < '3.11'
     # via
