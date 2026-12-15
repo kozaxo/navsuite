@@ -5,7 +5,8 @@ import numpy as np
 import pytest
 from astropy.utils import iers
 from conftest import DATA, EPOCH
-from navsim.emitters import SatelliteEmitters
+from navsim.emitters import SatelliteEmitters, leo_prn
+from navtools.io import FileDownloader
 
 TIMES = [EPOCH + dt.timedelta(seconds=s) for s in (0, 60, 120)]
 
@@ -158,7 +159,45 @@ def test_satellites_sgp4_cannot_propagate_are_dropped():
 
 def test_missing_tle_files_raise_clearly(monkeypatch):
     emitters = SatelliteEmitters(
-        constellations=["starlink", "kuiper"]
-    )  # no Kuiper fixture
-    with pytest.raises(RuntimeError, match="kuiper.tle"):
+        constellations=["starlink", "qianfan"]
+    )  # no Qianfan fixture in either format
+    with pytest.raises(RuntimeError, match="qianfan.tle"):
         emitters.process(utc_timestamps=TIMES)
+
+
+def test_omm_carries_6_digit_catalog_numbers():
+    # since 2026-07-11 new satellites get catalog numbers >= 100000, which only OMM can carry
+    emitters = SatelliteEmitters(constellations=["kuiper"])  # OMM fixture only, no TLE
+    states = emitters.process(utc_timestamps=TIMES)
+
+    assert set(states) == {"KUIPER-00008", "KUIPER-00009", "KUIPER-00535"}
+    assert emitters.get_prn("KUIPER-00535") == leo_prn(101459)
+    radius = np.linalg.norm(states["KUIPER-00535"][0], axis=1)
+    assert np.all(
+        (radius > 6.6e6) & (radius < 7.4e6)
+    )  # LEO; new satellites still raise orbit
+
+
+def test_omm_matches_tle_and_invalid_omm_falls_back(monkeypatch, tmp_path):
+    from_omm = SatelliteEmitters(constellations=["oneweb"]).process(
+        utc_timestamps=TIMES
+    )
+
+    # an empty or truncated OMM file (as CelesTrak 403s once left in the mirror) is skipped
+    (tmp_path / "oneweb.xml").write_bytes(b"")
+    serve = FileDownloader.download
+
+    def download(self, url, **kwargs):
+        if url[0].endswith(".xml"):
+            return [tmp_path / "oneweb.xml"]
+        return serve(self, url, **kwargs)
+
+    monkeypatch.setattr(FileDownloader, "download", download)
+    from_tle = SatelliteEmitters(constellations=["oneweb"]).process(
+        utc_timestamps=TIMES
+    )
+
+    assert set(from_omm) == set(from_tle) and len(from_omm) == 5
+    for name in from_omm:
+        # the same element set; TLE rounds its fields, worth meters at most
+        np.testing.assert_allclose(from_omm[name][0], from_tle[name][0], atol=20)

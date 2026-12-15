@@ -110,6 +110,8 @@ Chinese planned broadband internet constellation
 
 - **SP3**: Standard format for precise satellite orbit and clock data, typically used for GNSS satellites
 - **TLE**: Two-Line Element format containing orbital parameters for satellite tracking, commonly used for LEO satellites
+- **OMM**: CelesTrak's XML form of the same GP elements. navsim reads it first and falls back to TLE for days
+  without it: since 2026-07-11 new satellites have 6-digit catalog numbers, which TLE cannot carry
 - **MEO**: Medium Earth Orbit (2,000-35,786 km altitude)
 - **LEO**: Low Earth Orbit (160-2,000 km altitude)
 - **GEO**: Geostationary Earth Orbit (~35,786 km altitude)
