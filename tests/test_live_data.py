@@ -45,20 +45,7 @@ def test_gps_sp3_is_live():
     assert len(states) >= 24
 
 
-# CelesTrak's Eutelsat group is the GEO fleet, but navsim treats "eutelsat" as LEO and removes
-# every satellite above LEO altitude
-EUTELSAT_IS_GEO = pytest.mark.xfail(
-    strict=True, reason="Eutelsat TLEs are GEO; navsim expects LEO"
-)
-
-
-@pytest.mark.parametrize(
-    "constellation",
-    [
-        pytest.param(c, marks=EUTELSAT_IS_GEO) if c == "eutelsat" else c
-        for c in TLE_CONSTELLATIONS
-    ],
-)
+@pytest.mark.parametrize("constellation", TLE_CONSTELLATIONS)
 def test_tles_are_live(constellation):
     """The newest daily TLE snapshot within a week downloads and propagates.
 

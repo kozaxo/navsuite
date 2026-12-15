@@ -77,6 +77,7 @@ Global broadband internet constellation
 - **Number of Satellites**: 600+ satellites planned
 - **Primary Purpose**: Global broadband internet access
 - **Status**: Operational constellation being deployed
+- **Note**: Eutelsat's LEO fleet; CelesTrak's separate `eutelsat` group is GEO and not simulated
 
 ### Starlink
 SpaceX's global broadband internet constellation
@@ -85,14 +86,6 @@ SpaceX's global broadband internet constellation
 - **Number of Satellites**: 5,000+ satellites (rapidly expanding)
 - **Primary Purpose**: Global high-speed internet access
 - **Notable Features**: Largest active satellite constellation
-
-### Eutelsat
-European satellite communication constellation (includes OneWeb)
-- **Orbital Altitude**: Variable (LEO to GEO depending on specific satellites)
-- **Ephemeris Format**: TLE
-- **Number of Satellites**: Multiple satellites across different orbits
-- **Primary Purpose**: Communication services, broadcasting, broadband
-- **Note**: Includes both GEO and LEO assets
 
 ## Planned/Future Constellations
 

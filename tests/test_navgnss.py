@@ -153,7 +153,13 @@ def test_wnls_recovers_position_velocity_and_clocks(is_weighted):
     )
     wnls = WNLS(config)
     wnls.update(observables=observables)
-    wnls.update(observables=observables)  # later epochs must give the same answer
+    first_fix = wnls.position.copy()
+    wnls._initialize_estimate = (
+        None  # later epochs start from the last fix, not a re-guess
+    )
+    wnls.update(observables=observables)  # and must give the same answer
+
+    np.testing.assert_allclose(wnls.position, first_fix, atol=1e-3)
 
     np.testing.assert_allclose(wnls.position, RX, atol=1e-3)
     np.testing.assert_allclose(wnls.clock_bias, [150.0, -40.0], atol=1e-3)

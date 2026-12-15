@@ -97,9 +97,6 @@ class SatelliteEmitters:
         "starlink": SupportedConstellation(
             eph_format="tle", eph_name="STARLINK", url_name="starlink", orbit_type="LEO"
         ),
-        "eutelsat": SupportedConstellation(
-            eph_format="tle", eph_name="EUTELSAT", url_name="eutelsat", orbit_type="LEO"
-        ),
         "kuiper": SupportedConstellation(
             eph_format="tle", eph_name="KUIPER", url_name="kuiper", orbit_type="LEO"
         ),

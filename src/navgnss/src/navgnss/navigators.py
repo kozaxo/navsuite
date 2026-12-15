@@ -26,6 +26,7 @@ class WNLS:
         self._systems = np.array([])
 
         self._rx_pos = np.array([])
+        self._rx_vel = np.array([])
         self._rx_cb = np.array([])
         self._rx_cd = np.array([])
 
@@ -53,7 +54,7 @@ class WNLS:
             print("Update not performed because reference system is unavailable.")
             return
 
-        if not hasattr(self, "_rx_state"):
+        if self._rx_pos.size == 0:
             self._initialize_estimate(sv_pos=observables.sv_pos)
 
         observables = self._sort_observables(observables=observables)

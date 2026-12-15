@@ -11,8 +11,6 @@ from navplot.satellites import (
     plot_satellites,
 )
 from navtools.conversions import geodetic2ecef
-from navtools.plot import GeoplotData as LegacyGeoplotData
-from navtools.plot import igeoplot as legacy_igeoplot
 
 FOCAL = np.array(geodetic2ecef(lat=39.7, lon=-105.0, alt=0.0, deg=True))
 
@@ -73,16 +71,13 @@ def test_plot_satellites_function():
     plot_satellites([constellation("starlink")])
 
 
-@pytest.mark.parametrize(
-    "plot, data_class", [(igeoplot, GeoplotData), (legacy_igeoplot, LegacyGeoplotData)]
-)
-def test_igeoplot_writes_html(tmp_path, plot, data_class):
+def test_igeoplot_writes_html(tmp_path):
     lat, lon = np.array([37.6, 37.7, 37.8]), np.array([-122.4, -122.3, -122.2])
-    flight = data_class(
+    flight = GeoplotData(
         label="flight", lat=lat, lon=lon, alt=np.zeros(3), time=np.arange(3.0)
     )
-    tall = data_class(label="tall", lat=lat * 1.01, lon=lon, color="red")
-    plot([flight, tall], output_path=tmp_path)
+    tall = GeoplotData(label="tall", lat=lat * 1.01, lon=lon, color="red")
+    igeoplot([flight, tall], output_path=tmp_path)
     assert "flight" in (tmp_path / "interactive_geoplot.html").read_text(
         encoding="utf-8"
     )
