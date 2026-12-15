@@ -1,5 +1,12 @@
 import aspn23_lcm
 import numpy as np
+from aspn23 import (
+    MeasurementSatnavWithSvData,
+    TypeHeader,
+    TypeSatnavTime,
+    TypeSatnavTimeTimeReference,
+    TypeTimestamp,
+)
 from aspn23_lcm_conversions import measurement_satnav_with_sv_data_to_lcm
 from navgnss.observables import aspn2observables
 from navgnss.signals import SATELLITE_SIGNALS, LeoSatelliteSignal
@@ -9,14 +16,6 @@ from navsim.simulations.measurement import (
     _create_aspn_satnav_sv_data,
     _to_aspn_signal,
     _to_aspn_system,
-)
-
-from aspn23 import (
-    MeasurementSatnavWithSvData,
-    TypeHeader,
-    TypeSatnavTime,
-    TypeSatnavTimeTimeReference,
-    TypeTimestamp,
 )
 
 
@@ -43,8 +42,21 @@ def test_lcm_round_trip_to_observables():
         system = _to_aspn_system(constellation=constellation)
         obs += list(
             _create_aspn_satnav_obs(
-                one, system, _to_aspn_signal(constellation, signal), prn,
-                1.0, one, one, one, one, one, one, one, [0], False, False,
+                one,
+                system,
+                _to_aspn_signal(constellation, signal),
+                prn,
+                1.0,
+                one,
+                one,
+                one,
+                one,
+                one,
+                one,
+                one,
+                [0],
+                False,
+                False,
             )
         )
         sv_data += list(
