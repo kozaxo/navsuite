@@ -1,6 +1,5 @@
 from collections import Counter
 from dataclasses import dataclass
-from xml.etree.ElementInclude import include
 
 import numpy as np
 from navtools.constants import EARTH_RATE, SPEED_OF_LIGHT
@@ -86,7 +85,7 @@ class WNLS:
             delta_pos_cb = compute_wnls_estimate(y=y, H=obs_model, W=weighting_model)
 
             corr_rx_pos = self._rx_pos + delta_pos_cb[:3]
-            corr_rx_cb = self._rx_cb + delta_pos_cb[3:]
+            corr_rx_cb = self._rx_cb + _absolute_clocks(delta_pos_cb[3:])
 
             # update convergence state
             pos_residual = np.linalg.norm(corr_rx_pos - self._rx_pos)
@@ -98,9 +97,8 @@ class WNLS:
 
         if self._config.include_velocity:
             geometric_range_rates = np.einsum("ij,ij->i", -uv, sv_vel_tx)
-            clock_drifts = np.repeat(self._rx_cd, self._obs_per_system)
-            predicted_prange_rates = geometric_range_rates + clock_drifts
-            y = observables.prange_rates - predicted_prange_rates
+            # solved outright each epoch, so no previous drift is subtracted
+            y = observables.prange_rates - geometric_range_rates
             weighting_model = self._build_weighting_model(
                 cn0=observables.cn0, observable_sigma=observables.prange_rate_sigmas
             )
@@ -109,7 +107,7 @@ class WNLS:
 
             # update velocity and clock drift
             self._rx_vel = vel_cd[:3]
-            self._rx_cd = vel_cd[3:]
+            self._rx_cd = _absolute_clocks(vel_cd[3:])
 
     def _build_weighting_model(self, cn0: NDArray, observable_sigma: NDArray):
         if self._config.is_weighted:
@@ -209,6 +207,11 @@ class WNLS:
             new_clock_states = np.zeros(nnew_systems)
             self._rx_cb = np.append(self._rx_cb, new_clock_states)
             self._rx_cd = np.append(self._rx_cd, new_clock_states)
+
+
+def _absolute_clocks(states: NDArray) -> NDArray:
+    # the observation model solves secondary system clocks as offsets from the reference system
+    return states[0] + np.concatenate(([0.0], states[1:]))
 
 
 def compute_wnls_estimate(y: NDArray, H: NDArray, W: NDArray):

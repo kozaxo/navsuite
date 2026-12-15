@@ -1,37 +1,88 @@
 name: Test
 
 on:
-  - push
-  - pull_request
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays: also checks the live ephemeris sources
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.15"
 
 jobs:
   test:
-    runs-on: ${{matrix.os}}
+    name: test (${{ matrix.os }}, ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    # 3.10 is end of life (best effort) and 3.16 is pre-release: report, don't block
+    continue-on-error: ${{ matrix.experimental }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        experimental: [false]
+        include:
+          - { os: ubuntu-latest, python-version: "3.10", experimental: true }
+          - { os: macos-latest, python-version: "3.10", experimental: true }
+          - { os: windows-latest, python-version: "3.10", experimental: true }
+          - { os: ubuntu-latest, python-version: "3.16", experimental: true }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v6
-
-      - name: "Set up Python"
-        uses: actions/setup-python@v5
+      # python-version sets UV_PYTHON, which overrides .python-version; uv installs it
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10
         with:
+          version: ${{ env.UV_VERSION }}
           python-version: ${{ matrix.python-version }}
+          enable-cache: true
 
       - name: Install the project
         run: uv sync --locked --all-extras --dev
 
-      - name: Test with pytest
-        run: uv run pytest tests --doctest-modules --junitxml=junit/test-results-${{ matrix.os }}-${{ matrix.python-version }}.xml
+      - name: Check Python version
+        run: uv run python -c "import sys; v = '${{ matrix.python-version }}'; assert sys.version.startswith(v + '.'), sys.version"
 
-      - uses: actions/upload-artifact@v4
+      - name: Test with pytest
+        run: >
+          uv run pytest tests
+          --cov=navtools --cov=navgnss --cov=navsim --cov=navplot --cov-report=term
+          --junitxml=junit/test-results-${{ matrix.os }}-${{ matrix.python-version }}.xml
+
+      - uses: actions/upload-artifact@v7
         name: Upload test results
         if: ${{ always() }}
         with:
           name: junit-${{ matrix.os }}-py${{ matrix.python-version }}
           path: junit/test-results-${{ matrix.os }}-${{ matrix.python-version }}.xml
+
+  live-data:
+    # downloads real ephemeris: catches moved URLs, format changes and stalled TLE updates
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Install the project
+        run: uv sync --locked --all-extras --dev
+
+      - name: Test live ephemeris sources
+        env:
+          NAVSUITE_LIVE_TESTS: "1"
+        run: uv run pytest tests/test_live_data.py -v

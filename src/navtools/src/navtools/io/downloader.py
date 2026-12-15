@@ -301,11 +301,11 @@ class FileDownloader(object):
         Removes the download directory if it's located in the system temporary
         directory and hasn't been modified within TEMP_DIRECTORY_EXPIRATION_DAYS.
         """
-        temp_path = tempfile.gettempdir()
-        directory_common_prefix = os.path.commonprefix([temp_path, self._directory])
+        temp_path = pl.Path(tempfile.gettempdir()).resolve()
+        is_temporary = self._directory.resolve().is_relative_to(temp_path)
 
         # check if self._directory temporary
-        if self._directory.exists() and directory_common_prefix == temp_path:
+        if self._directory.exists() and is_temporary:
             now = dt.datetime.now()
             directory_mtime = dt.datetime.fromtimestamp(self._directory.stat().st_mtime)
             elapsed_time = now - directory_mtime

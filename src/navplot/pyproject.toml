@@ -8,7 +8,7 @@ requires-python = ">=3.10"
 dependencies = [
     "plotly>=6.2.0",
     "seaborn>=0.13.2",
-    "pyvista @ git+https://github.com/pyvista/pyvista.git",
+    "pyvista>=0.49",
     "navsim @ git+https://github.com/kozaxo/navsuite.git#subdirectory=src/navsim",
 
 ]

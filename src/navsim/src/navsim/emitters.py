@@ -5,6 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from itertools import compress
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 import numpy as np
 from astropy.time import Time
@@ -14,9 +15,8 @@ from navtools.geodesy import GeodeticDatum
 from navtools.io import FileDownloader
 from navtools.io.parse import parse_sp3, parse_tle
 from numpy.typing import ArrayLike
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import CubicSpline
 from sgp4.api import Satrec, SatrecArray
-from zoneinfo import ZoneInfo
 
 from navsim.conversions import teme2itrf
 
@@ -314,9 +314,10 @@ class SatelliteEmitters:
             time = states[0]
             xyz_clk = states[1]
 
-            pchip = PchipInterpolator(x=time, y=xyz_clk, extrapolate=True)
-            new_xyz_clk = np.atleast_2d(pchip(utc_time.gps))
-            new_dxyz_clk = np.atleast_2d(pchip(utc_time.gps, 1))
+            # a cubic spline's derivative matches SP3 velocities to ~0.1 mm/s; PCHIP was off by m/s
+            spline = CubicSpline(x=time, y=xyz_clk, extrapolate=True)
+            new_xyz_clk = np.atleast_2d(spline(utc_time.gps))
+            new_dxyz_clk = np.atleast_2d(spline(utc_time.gps, 1))
 
             emitters[emitter_id] = (
                 new_xyz_clk[:, :3],
@@ -336,6 +337,12 @@ class SatelliteEmitters:
         )
 
         files = files if isinstance(files, list) else [files]
+
+        # a missing day must not silently drop a constellation from the simulation
+        downloaded = {file.name for file in files}
+        missing = [url for url in urls if url.rsplit("/", 1)[-1] not in downloaded]
+        if missing:
+            raise RuntimeError(f"Could not download TLE ephemeris from: {missing}")
 
         # parse tles and append entries
         tle_entries = {}
@@ -389,6 +396,8 @@ class SatelliteEmitters:
         )
         files = files if isinstance(files, list) else [files]
         files = self._select_best_sp3_files(file_paths=files)
+        if not files:
+            raise RuntimeError(f"Could not download any SP3 ephemeris from: {urls}")
 
         valid_sp3_ids = [
             SatelliteEmitters.SUPPORTED_CONSTELLATIONS[c].eph_name

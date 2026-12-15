@@ -12,7 +12,7 @@ from navtools.conversions.coordinates import (
     geodetic2ecef,
 )
 
-LOG_PATH = "/home/tkoza/.navsim/logs/2025-06-14_00:00:00Z_example_gps-beidou.log"
+LOG_PATH = "/home/tkoza/.navsim/logs/2025-06-14_00-00-00Z_example_gps-beidou.log"
 
 SATNAV_CHANNEL = "aspn23://navsim/measurement_satnav_with_sv_data"
 TRUE_POSITION_CHANNEL = "aspn23://navsim/true_measurement_position"

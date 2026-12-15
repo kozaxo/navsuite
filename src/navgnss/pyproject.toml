@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A Python satellite navigation algorithm package within the navsuite collection of navigation-related tools."
 readme = "README.md"
 authors = [{ name = "Tanner Koza", email = "kozatanner@gmail.com" }]
-requires-python = ">= 3.10"
+requires-python = ">=3.10"
 
 dependencies = [
     "navtools @ git+https://github.com/kozaxo/navsuite.git#subdirectory=src/navtools",

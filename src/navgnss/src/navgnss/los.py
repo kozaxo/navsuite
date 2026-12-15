@@ -55,7 +55,8 @@ def compute_range_and_uv(
     pos_rx_emitter = rx_pos - emitter_pos  # position relative to emitter
 
     range = np.sqrt(np.sum(pos_rx_emitter**2, axis=-1))
-    unit_vector = pos_rx_emitter.T / range
+    # (T, 3) like every other series: a (3, T) layout is ambiguous when T == 3
+    unit_vector = pos_rx_emitter / range[:, np.newaxis]
 
     return range, unit_vector
 

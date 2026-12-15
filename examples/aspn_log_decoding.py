@@ -2,7 +2,7 @@ import lcm
 import numpy as np
 from navtools.aspn import AspnDecoderLcm
 
-LOG_PATH = "/home/tkoza/Devel/utils/navsuite/src/navsim/logs/2024-06-14_00:00:00Z_example_galileo-iridium.log"
+LOG_PATH = "/home/tkoza/Devel/utils/navsuite/src/navsim/logs/2024-06-14_00-00-00Z_example_galileo-iridium.log"
 
 SATNAV_CHANNEL = "aspn23://navsim/measurement_satnav_with_sv_data"
 TRUE_POSITION_CHANNEL = "aspn23://navsim/true_measurement_position"

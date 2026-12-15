@@ -76,11 +76,12 @@ def aspn2observables(satnav_msg: measurement_satnav_with_sv_data):
         prange_sigmas.append(np.sqrt(obs.pseudorange_variance))
 
         # convert ASPN pseudorange rates to actual pseudorange rates
+        prange_rate = obs.pseudorange_rate  # delta-range rates are already [m/s]
+        prange_rate_sigma = np.sqrt(obs.pseudorange_rate_variance)
         if obs.pseudorange_rate_type == obs.PSEUDORANGE_RATE_TYPE_PSR_RATE_DOPPLER:
-            prange_rate = obs.pseudorange_rate / -(obs.frequency / SPEED_OF_LIGHT)
-            prange_rate_sigma = np.sqrt(obs.pseudorange_rate_variance) / -(
-                obs.frequency / SPEED_OF_LIGHT
-            )
+            wavelength = SPEED_OF_LIGHT / obs.frequency  # Doppler [Hz] -> [m/s]
+            prange_rate = -obs.pseudorange_rate * wavelength
+            prange_rate_sigma = prange_rate_sigma * wavelength
 
         prange_rates.append(prange_rate)
         prange_rate_sigmas.append(prange_rate_sigma)
@@ -171,7 +172,7 @@ class ObservablePreprocessor:
                 f"No requested signals ({signals}) are availble in the filtered observables."
             )
 
-        self._filtered_observables = observables.apply_mask(mask=valid_mask)
+        self._filtered_observables = observables.apply_indices(indices=valid_mask)
 
     def _check_for_filtered_observables(self):
         if hasattr(self, "_filtered_observables"):

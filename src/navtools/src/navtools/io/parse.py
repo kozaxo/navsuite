@@ -4,7 +4,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from navtools.conversions import datetime2gps
+from navtools.constants import GPS_EPOCH
 
 
 def parse_tle(file_path: str | pl.Path, min_inclination: float | None = None):
@@ -57,7 +57,8 @@ def parse_sp3(file_path: str | pl.Path, valid_constellations: str | list[str]):
                     int(float(parts[6])),
                     tzinfo=dt.timezone.utc,
                 )
-                gps_seconds, _, _ = datetime2gps(datetime=current_time)
+                # SP3 epochs are already GPS time: no leap seconds to apply
+                gps_seconds = (current_time - GPS_EPOCH).total_seconds()
 
             elif line.startswith("P") and current_time:
                 prn = line[1:4]

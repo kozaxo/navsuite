@@ -83,7 +83,7 @@ def compute_klobuchar_delay(
     slant_delay_s = (L1_FCARRIER / fcarrier) ** 2 * slant_delay_s
 
     if is_scalar:
-        return float(slant_delay_s)
+        return slant_delay_s.item()
     return slant_delay_s.reshape(original_shape)
 
 

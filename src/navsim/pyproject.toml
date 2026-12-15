@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A Python satellite navigation simulator package within the navsuite collection of navigation-related tools."
 readme = "README.md"
 authors = [{ name = "Tanner Koza", email = "kozatanner@gmail.com" }]
-requires-python = ">= 3.10"
+requires-python = ">=3.10"
 dependencies = [
     "navtools @ git+https://github.com/kozaxo/navsuite.git#subdirectory=src/navtools",
     "navgnss @ git+https://github.com/kozaxo/navsuite.git#subdirectory=src/navgnss",
@@ -12,7 +12,7 @@ dependencies = [
     "tqdm>=4.67.1",
     "astropy>=6.1.7",
     "scipy>=1.15.3",
-    "tomli>=2.2.1",
+    "tomli>=2.2.1; python_version < '3.11'",
 ]
 
 [build-system]

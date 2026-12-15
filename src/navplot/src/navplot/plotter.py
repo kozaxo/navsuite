@@ -8,7 +8,7 @@ import seaborn as sns
 from navsim.emitters import SatelliteEmitters
 from navtools.conversions import ecef2geodetic, geodetic2ecef
 from navtools.geodesy import GeodeticDatum
-from navtools.utils import find_axis, ragged_to_array
+from navtools.utils import ragged_to_array
 from numpy.typing import ArrayLike, NDArray
 from pyvista import examples
 
@@ -35,7 +35,7 @@ class NavPlotter(pv.Plotter):
         # define pyvista Earth parameters
         earth_radius = datum.r0  # equatorial radius [m]
 
-        earth = examples.planets.load_earth(radius=earth_radius)
+        earth = examples.planets.load_planet(radius=earth_radius)
         earth.rotate_z(
             angle=180, inplace=True
         )  # rotate for coincidence with ECEF frame
@@ -93,7 +93,7 @@ class NavPlotter(pv.Plotter):
         color_palette: str = "gist_ncar",
         **kwargs,
     ):
-        if "earth" not in self.actors.values():
+        if "earth" not in self.actors:
             self.plot_earth()
         # initialize seaborn color palette
         palette = sns.color_palette(color_palette).as_hex()
@@ -106,11 +106,9 @@ class NavPlotter(pv.Plotter):
             ragged_positions = [pos for pos in cnst.positions.values()]
             positions = ragged_to_array(ragged=ragged_positions)
 
-            # reorganize array (nsatellites, nepochs, 3)
-            nsatellites = len(cnst.positions.keys())
-            satellite_idx = find_axis(arr=positions, axis_length=nsatellites)
-            position_idx = find_axis(arr=positions, axis_length=3)
-            positions = np.moveaxis(positions, [satellite_idx, position_idx], [0, 2])
+            # (3, nsatellites, nepochs) -> (nsatellites, nepochs, 3); guessing axes by length
+            # fails when two of them are equal
+            positions = positions.transpose(1, 2, 0)
 
             # plot first positions
             first_positions = _find_first_valid_positions(positions=positions)
@@ -144,7 +142,7 @@ class NavPlotter(pv.Plotter):
             self.add_legend(loc="lower right", size=(0.1, 0.1), face="none")
 
     def plot_ecef(self, axis_scale: float = 0.5, **kwargs):
-        if "earth" not in self.actors.values():
+        if "earth" not in self.actors:
             self.plot_earth()
         earth = self.actors["earth"]
         axes = pv.AxesAssembly(scale=earth.length * axis_scale, **kwargs)
@@ -167,7 +165,7 @@ class NavPlotter(pv.Plotter):
         )
 
 
-def test():
+def _demo():
     # define simulation parameters
     latitude = 39.7392
     longitude = -104.9903
@@ -232,4 +230,4 @@ def test():
 
 
 if __name__ == "__main__":
-    test()
+    _demo()
