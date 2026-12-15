@@ -22,9 +22,15 @@ aiohttp==3.12.14
     # via navtools
 aiosignal==1.4.0
     # via aiohttp
-aspn23 @ git+https://github.com/navsuite/aspn-python.git@f2dd2deac227ef206c557a5ec917ad668288068c#subdirectory=aspn-py
-    # via navtools
-aspn23-lcm @ git+https://github.com/navsuite/aspn-python.git@f2dd2deac227ef206c557a5ec917ad668288068c#subdirectory=aspn-lcm-py
+aspn23 @ git+https://github.com/kozaxo/aspn-generated.git@e11de4a23fd88f66a59407706a126561820fac9b#subdirectory=aspn-py
+    # via
+    #   aspn23-lcm-conversions
+    #   navtools
+aspn23-lcm @ git+https://github.com/kozaxo/aspn-generated.git@e11de4a23fd88f66a59407706a126561820fac9b#subdirectory=lcm/python
+    # via
+    #   aspn23-lcm-conversions
+    #   navtools
+aspn23-lcm-conversions @ git+https://github.com/kozaxo/aspn-generated.git@e11de4a23fd88f66a59407706a126561820fac9b#subdirectory=aspn23_lcm_conversions
     # via navtools
 astropy==6.1.7 ; python_full_version < '3.11'
     # via navsim
@@ -59,13 +65,9 @@ idna==3.10
 kiwisolver==1.4.8
     # via matplotlib
 lcm==1.5.1 ; sys_platform != 'darwin'
-    # via
-    #   aspn23-lcm
-    #   navsuite
+    # via navsuite
 lcm @ git+https://github.com/lcm-proj/lcm@1db4322652f4e747bc1e98a3e9c85080bbe81652 ; sys_platform == 'darwin'
-    # via
-    #   aspn23-lcm
-    #   navsuite
+    # via navsuite
 matplotlib==3.10.3
     # via
     #   pyvista
@@ -80,6 +82,7 @@ narwhals==1.48.0
 numpy==2.2.6
     # via
     #   aspn23
+    #   aspn23-lcm-conversions
     #   astropy
     #   contourpy
     #   matplotlib

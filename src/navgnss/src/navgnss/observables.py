@@ -1,7 +1,11 @@
 from dataclasses import dataclass, fields, replace
 
 import numpy as np
-from aspn23_lcm import measurement_satnav_with_sv_data
+from aspn23_lcm import (
+    measurement_satnav_with_sv_data,
+    type_satnav_satellite_system,
+    type_satnav_signal_descriptor,
+)
 from navtools.constants import SPEED_OF_LIGHT
 from numpy.typing import NDArray
 
@@ -29,6 +33,24 @@ class Observables:
         return self
 
 
+def _enum_names(lcm_type, prefix: str) -> dict[int, str]:
+    return {
+        value: name.removeprefix(prefix)
+        for name, value in vars(lcm_type).items()
+        if name.startswith(prefix)
+    }
+
+
+# ASPN enum value -> navgnss name: SYS_GPS -> "gps", signal L1C -> "L1C", LEO_KU -> "LEO_KU"
+SYSTEM_NAMES = {
+    k: v.lower()
+    for k, v in _enum_names(
+        type_satnav_satellite_system, "SATELLITE_SYSTEM_SYS_"
+    ).items()
+}
+SIGNAL_NAMES = _enum_names(type_satnav_signal_descriptor, "SIGNAL_DESCRIPTOR_")
+
+
 def aspn2observables(satnav_msg: measurement_satnav_with_sv_data):
     systems = []
     prns = []
@@ -42,9 +64,12 @@ def aspn2observables(satnav_msg: measurement_satnav_with_sv_data):
     sv_vel = []
 
     for obs, sv_data in zip(satnav_msg.obs, satnav_msg.sv_data):
-        systems.append(obs.satellite_system)
+        # unknown (newer) enum values are kept as their integer value
+        system = obs.satellite_system.satellite_system
+        signal = obs.signal_descriptor.signal_descriptor
+        systems.append(SYSTEM_NAMES.get(system, system))
         prns.append(obs.prn)
-        signals.append(obs.signal_descriptor)
+        signals.append(SIGNAL_NAMES.get(signal, signal))
 
         # unpack observables
         pranges.append(obs.pseudorange)

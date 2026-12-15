@@ -1,23 +1,26 @@
 import datetime as dt
 import pathlib as pl
 from collections import defaultdict
-from email.policy import default
 from typing import Generator
 
 import lcm
 import numpy as np
 from aspn23 import (
-    MeasurementNavsimSatnavWithSvData,
     MeasurementPosition,
     MeasurementPositionErrorModel,
     MeasurementPositionReferenceFrame,
+    MeasurementSatnavWithSvData,
     MeasurementVelocity,
     MeasurementVelocityErrorModel,
     MeasurementVelocityReferenceFrame,
     TypeHeader,
-    TypeNavsimSatnavObs,
+    TypeSatnavObs,
     TypeSatnavObsIonoCorrectionSource,
     TypeSatnavObsPseudorangeRateType,
+    TypeSatnavSatelliteSystem,
+    TypeSatnavSatelliteSystemSatelliteSystem,
+    TypeSatnavSignalDescriptor,
+    TypeSatnavSignalDescriptorSignalDescriptor,
     TypeSatnavSvData,
     TypeSatnavSvDataCoordinateFrame,
     TypeSatnavSvDataEphemerisType,
@@ -26,9 +29,9 @@ from aspn23 import (
     TypeSatnavTimeTimeReference,
     TypeTimestamp,
 )
-from aspn23_lcm import (
-    measurement_navsim_satnav_with_sv_data_to_lcm,
+from aspn23_lcm_conversions import (
     measurement_position_to_lcm,
+    measurement_satnav_with_sv_data_to_lcm,
     measurement_velocity_to_lcm,
 )
 from navgnss.los import compute_range_and_uv, compute_range_rate, compute_visibility
@@ -51,7 +54,7 @@ from navsim.simulations import MeasurementConfiguration
 
 class MeasurementSimulation:
     """
-    Simulate satellite navigation measurements and optionally write to custom ASPN data to LCM logs.
+    Simulate satellite navigation measurements and optionally write ASPN data to LCM logs.
     """
 
     LOOKAHEAD_INTERVAL = 30  # [s]
@@ -168,7 +171,7 @@ class MeasurementSimulation:
                     utime = int(satnav_msg.time_of_validity.elapsed_nsec * 1e-3)
 
                     # convert aspn-py to lcm
-                    satnav_lcm_msg = measurement_navsim_satnav_with_sv_data_to_lcm(
+                    satnav_lcm_msg = measurement_satnav_with_sv_data_to_lcm(
                         old=satnav_msg
                     )
                     pos_lcm_msg = measurement_position_to_lcm(old=pos_msg)
@@ -254,10 +257,12 @@ class MeasurementSimulation:
                 emitter_cd = np.zeros_like(timestamps)
 
                 # package emitter data into aspn type
-                system = self._emitters.get_constellation(emitter_id=emitter_id)
+                constellation = self._emitters.get_constellation(emitter_id=emitter_id)
+                system = _to_aspn_system(constellation=constellation)
+                prn = self._emitters.get_prn(emitter_id=emitter_id)
                 aspn_satnav_sv_data = _create_aspn_satnav_sv_data(
                     timestamps=timestamps,
-                    prn=emitter_id,
+                    prn=prn,
                     system=system,
                     sv_data_time=aspn_satnav_times,
                     sv_pos=emitter_pos_rx,
@@ -270,8 +275,6 @@ class MeasurementSimulation:
                 aspn_satnav_sv_data[view_status == False] = None
 
                 # compute signal-based errors
-                constellation = self._emitters.get_constellation(emitter_id=emitter_id)
-
                 signals = self._signals[constellation]
 
                 for signal_name, signal in signals.items():
@@ -348,8 +351,10 @@ class MeasurementSimulation:
                     aspn_satnav_obs = _create_aspn_satnav_obs(
                         timestamps=timestamps,
                         satellite_system=system,
-                        signal_descriptor=signal_name,
-                        prn=emitter_id,
+                        signal_descriptor=_to_aspn_signal(
+                            constellation=constellation, signal_name=signal_name
+                        ),
+                        prn=prn,
                         frequency=signal.fcarrier,
                         pseudorange=prange,
                         pseudorange_variance=dll_sigma**2,
@@ -430,10 +435,10 @@ class MeasurementSimulation:
             if epoch_data:
                 epoch_obs, epoch_sv_data = zip(*epoch_data)
 
-                num_signal_types = np.unique(
-                    np.array([obs.signal_descriptor for obs in epoch_obs])
-                ).size
-                sv = MeasurementNavsimSatnavWithSvData(
+                num_signal_types = len(
+                    {obs.signal_descriptor.signal_descriptor for obs in epoch_obs}
+                )
+                sv = MeasurementSatnavWithSvData(
                     header=aspn_headers[idx],
                     time_of_validity=aspn_timestamps[idx],
                     receiver_clock_time=aspn_satnav_times[idx],
@@ -751,8 +756,8 @@ def _create_aspn_headers(timestamps: ArrayLike, block: int):
 
 def _create_aspn_satnav_sv_data(
     timestamps: ArrayLike,
-    prn: str,
-    system: str,
+    prn: int,
+    system: TypeSatnavSatelliteSystem,
     sv_data_time: list[TypeSatnavTime],
     sv_pos: ArrayLike,
     sv_vel: ArrayLike,
@@ -783,9 +788,9 @@ def _create_aspn_satnav_sv_data(
 
 def _create_aspn_satnav_obs(
     timestamps: ArrayLike,
-    satellite_system: str,
-    signal_descriptor: str,
-    prn: str,
+    satellite_system: TypeSatnavSatelliteSystem,
+    signal_descriptor: TypeSatnavSignalDescriptor,
+    prn: int,
     frequency: float,
     pseudorange: ArrayLike,
     pseudorange_variance: ArrayLike,
@@ -802,7 +807,7 @@ def _create_aspn_satnav_obs(
 
     for idx in range(timestamps.size):
         satnav_satnav_obs.append(
-            TypeNavsimSatnavObs(
+            TypeSatnavObs(
                 satellite_system=satellite_system,
                 signal_descriptor=signal_descriptor,
                 prn=prn,
@@ -825,6 +830,25 @@ def _create_aspn_satnav_obs(
         )
 
     return np.array(satnav_satnav_obs)
+
+
+def _to_aspn_system(constellation: str) -> TypeSatnavSatelliteSystem:
+    # navsim constellation names match the ASPN enum names: "gps" -> SYS_GPS
+    return TypeSatnavSatelliteSystem(
+        satellite_system=TypeSatnavSatelliteSystemSatelliteSystem[
+            f"SYS_{constellation.upper()}"
+        ]
+    )
+
+
+def _to_aspn_signal(constellation: str, signal_name: str) -> TypeSatnavSignalDescriptor:
+    # "GPS_L1C" -> RINEX code L1C; LEO "STARLINK_KU" -> downlink band LEO_KU
+    band = signal_name.rsplit("_", 1)[1]
+    orbit_type = SatelliteEmitters.SUPPORTED_CONSTELLATIONS[constellation].orbit_type
+    name = f"LEO_{band}" if orbit_type == "LEO" else band
+    return TypeSatnavSignalDescriptor(
+        signal_descriptor=TypeSatnavSignalDescriptorSignalDescriptor[name]
+    )
 
 
 def _create_satnav_epochs(emitter_data, idx):

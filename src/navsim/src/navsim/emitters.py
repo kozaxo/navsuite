@@ -20,7 +20,6 @@ from zoneinfo import ZoneInfo
 
 from navsim.conversions import teme2itrf
 
-
 MAX_PRN = 32767  # ASPN type_satnav_obs.prn is int16
 
 
@@ -53,7 +52,9 @@ class SupportedConstellation:
 
 class SatelliteEmitters:
     FIRST_DATETIME = dt.datetime(year=2023, month=8, day=11, tzinfo=dt.timezone.utc)
-    ORBITAL_DATA_URL = "https://raw.githubusercontent.com/kozaxo/celestrak-orbital-data/main"
+    ORBITAL_DATA_URL = (
+        "https://raw.githubusercontent.com/kozaxo/celestrak-orbital-data/main"
+    )
     MEO_RADIUS_THRESHOLD = (
         55000000  # [m] sligthly beyond GEO radius from ECEF frame origin
     )

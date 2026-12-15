@@ -49,8 +49,8 @@ def main():
                 raw_observables=raw_observables
             )
 
-            if INLCUDED_SYSTEMS:
-                observable_preprocessor.filter_by_system(systems=INLCUDED_SYSTEMS)
+            if INCLUDED_SYSTEMS:
+                observable_preprocessor.filter_by_system(systems=INCLUDED_SYSTEMS)
 
             if INCLUDED_SIGNALS:
                 observable_preprocessor.filter_by_signal(signals=INCLUDED_SIGNALS)
