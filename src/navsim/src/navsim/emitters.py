@@ -1,5 +1,6 @@
 import datetime as dt
 import re
+import warnings
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import compress
@@ -20,6 +21,28 @@ from zoneinfo import ZoneInfo
 from navsim.conversions import teme2itrf
 
 
+MAX_PRN = 32767  # ASPN type_satnav_obs.prn is int16
+
+
+def norad_from_tle(line1: str) -> int:
+    """NORAD catalog number from TLE line 1, including Alpha-5 (A0000 = 100000, I and O unused)."""
+    field = line1[2:7].strip()
+    if field[0].isalpha():
+        letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+        return (letters.index(field[0].upper()) + 10) * 10000 + int(field[1:])
+    return int(field)
+
+
+def leo_prn(norad: int) -> int:
+    """Run-independent int16 PRN for a LEO satellite: its NORAD catalog number folded into 1..32767.
+
+    shortcut: unique only while one constellation's in-orbit catalog numbers span < 32767 (true for
+    all supported constellations in 2026; Starlink spans ~25k). Collisions are detected and reported
+    in _download_tle_files; switch to a published PRN table if they start occurring.
+    """
+    return (norad - 1) % MAX_PRN + 1
+
+
 @dataclass
 class SupportedConstellation:
     eph_format: str
@@ -30,6 +53,7 @@ class SupportedConstellation:
 
 class SatelliteEmitters:
     FIRST_DATETIME = dt.datetime(year=2023, month=8, day=11, tzinfo=dt.timezone.utc)
+    ORBITAL_DATA_URL = "https://raw.githubusercontent.com/kozaxo/celestrak-orbital-data/main"
     MEO_RADIUS_THRESHOLD = (
         55000000  # [m] sligthly beyond GEO radius from ECEF frame origin
     )
@@ -91,6 +115,19 @@ class SatelliteEmitters:
     def sp3_constellations(self):
         return self._sp3_constellations
 
+    @property
+    def prns(self) -> dict[str, int]:
+        """PRN of every loaded emitter, keyed by emitter id.
+
+        PRNs are the same in every run: GNSS PRNs are the RINEX/SP3 satellite number (G01 -> 1,
+        J01 -> 1), and LEO PRNs are derived from the NORAD catalog number (see leo_prn). PRNs are
+        unique within a constellation, not across constellations.
+        """
+        return self._prns
+
+    def get_prn(self, emitter_id: str) -> int:
+        return self._prns[emitter_id.strip()]
+
     def __init__(self, constellations: list, disable_warnings: bool = True):
         self._initialize_constellations(constellations=constellations)
 
@@ -98,6 +135,7 @@ class SatelliteEmitters:
         self._tle_lines = None
         self._sp3_ids = None
         self._sp3_states = None
+        self._prns: dict[str, int] = {}
 
         self._downloader = FileDownloader(disable_warning=disable_warnings)
         self._initial_time: Time | list = []
@@ -290,7 +328,10 @@ class SatelliteEmitters:
         # download tles
         urls = self._build_tle_urls()
         files = self._downloader.download(
-            url=urls, progress_desc="Downloading TLE Ephemeris"
+            # keep <year>/<day>/ so TLEs for different dates don't share a cache entry
+            url=urls,
+            url_parent_depth=2,
+            progress_desc="Downloading TLE Ephemeris",
         )
 
         files = files if isinstance(files, list) else [files]
@@ -301,16 +342,40 @@ class SatelliteEmitters:
             file_entries = parse_tle(file_path=file, min_inclination=min_inclination)
             tle_entries.update(file_entries)
 
-        tle_ids = []
-        tle_lines = []
+        # (constellation, prn) -> (norad, emitter_id), to keep PRNs unique within a run
+        assigned: dict[tuple[str, int], tuple[int, str]] = {}
         for emitter_id, lines in tle_entries.items():
             cnst = self.get_constellation(emitter_id=emitter_id)
 
             if cnst is None:
                 continue
 
+            norad = norad_from_tle(lines[0])
+            key = (cnst, leo_prn(norad))
+            if key in assigned and assigned[key][0] < norad:
+                continue  # keep the older satellite; reported below
+            assigned[key] = (norad, emitter_id)
+
+        kept = {emitter_id for _, emitter_id in assigned.values()}
+        skipped = [
+            emitter_id
+            for emitter_id in tle_entries
+            if emitter_id not in kept and self.get_constellation(emitter_id) is not None
+        ]
+        if skipped:
+            warnings.warn(
+                f"PRN collision: skipped {skipped}, whose NORAD-derived PRN matches an older "
+                "satellite in the same constellation.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
+        tle_ids = []
+        tle_lines = []
+        for (_, prn), (_, emitter_id) in assigned.items():
             tle_ids.append(emitter_id)
-            tle_lines.append(lines)
+            tle_lines.append(tle_entries[emitter_id])
+            self._prns[emitter_id] = prn
 
         self._tle_ids = np.array(tle_ids)
         self._tle_lines = np.array(tle_lines)
@@ -355,6 +420,8 @@ class SatelliteEmitters:
 
         self._sp3_ids = np.array(list(sp3_entries.keys()))
         self._sp3_states = list(sp3_entries.values())  # possibly non-homogenous
+        # RINEX/SP3 satellite number, e.g. G01 -> 1
+        self._prns.update({sp3_id: int(sp3_id[1:]) for sp3_id in sp3_entries})
 
     def _build_tle_urls(self):
         initial_time = self._initial_time.datetime.timetuple()
@@ -362,7 +429,7 @@ class SatelliteEmitters:
         day = "%03d" % initial_time.tm_yday
 
         urls = [
-            f"https://raw.githubusercontent.com/kozaxo/celestrak-orbital-data/main/{constellation.url_name}/{year}/{day}/{constellation.url_name}.tle"
+            f"{SatelliteEmitters.ORBITAL_DATA_URL}/{constellation.url_name}/{year}/{day}/{constellation.url_name}.tle"
             for constellation in self._tle_constellations.values()
         ]
 
