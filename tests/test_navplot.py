@@ -83,7 +83,7 @@ def test_igeoplot_writes_html(tmp_path, plot, data_class):
     )
     tall = data_class(label="tall", lat=lat * 1.01, lon=lon, color="red")
     plot([flight, tall], output_path=tmp_path)
-    assert "flight" in (tmp_path / "interactive_geoplot.html").read_text()
+    assert "flight" in (tmp_path / "interactive_geoplot.html").read_text(encoding="utf-8")
 
 
 def test_geoplot_data_in_radians():
