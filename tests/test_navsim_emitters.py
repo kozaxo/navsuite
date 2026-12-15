@@ -17,16 +17,25 @@ def test_gps_from_sp3():
     assert len(states) == 32 and all(name.startswith("G") for name in states)
     pos, vel = states["G22"]
     assert pos.shape == vel.shape == (3, 3)
-    assert np.linalg.norm(pos, axis=1) == pytest.approx(26.56e6, rel=0.03)  # MEO radius, eccentric
+    assert np.linalg.norm(pos, axis=1) == pytest.approx(
+        26.56e6, rel=0.03
+    )  # MEO radius, eccentric
     # SP3 epochs are GPS time, 18 leap seconds ahead of UTC: the 00:00 GPS records (PG22 in km,
     # VG22 in dm/s) are the satellite's state at 23:59:42 UTC
     gps_midnight = EPOCH - dt.timedelta(seconds=18)
     (pos, vel) = emitters.process(utc_timestamps=[gps_midnight])["G22"]
-    np.testing.assert_allclose(pos[0], [4458604.806, -20088024.478, 17260873.307], atol=1e-3)
-    np.testing.assert_allclose(vel[0], [1698.6402671, -1284.3807357, -1935.7410309], atol=0.001)
+    np.testing.assert_allclose(
+        pos[0], [4458604.806, -20088024.478, 17260873.307], atol=1e-3
+    )
+    np.testing.assert_allclose(
+        vel[0], [1698.6402671, -1284.3807357, -1935.7410309], atol=0.001
+    )
 
     assert emitters.get_prn("G22") == 22 and emitters.get_constellation("G22") == "gps"
-    assert emitters.sp3_constellations.keys() == {"gps"} and not emitters.tle_constellations
+    assert (
+        emitters.sp3_constellations.keys() == {"gps"}
+        and not emitters.tle_constellations
+    )
 
 
 def test_leo_from_tle():
@@ -46,7 +55,11 @@ def test_leo_from_tle():
 
 def test_prn_collisions_keep_the_older_satellite(tmp_path, monkeypatch):
     lines = (DATA / "starlink.tle").read_text().splitlines()[:3]
-    clone = [lines[0] + "-CLONE", lines[1][:2] + f"{int(lines[1][2:7]) + 32767:05d}" + lines[1][7:], lines[2]]
+    clone = [
+        lines[0] + "-CLONE",
+        lines[1][:2] + f"{int(lines[1][2:7]) + 32767:05d}" + lines[1][7:],
+        lines[2],
+    ]
     tle = tmp_path / "starlink.tle"
     tle.write_text("\n".join(lines + clone) + "\n")
     monkeypatch.setattr("navtools.io.FileDownloader.download", lambda self, **_: tle)
@@ -92,7 +105,9 @@ def test_outliers_are_removed():
 
 def test_time_limits():
     with pytest.raises(ValueError, match="after"):
-        SatelliteEmitters(constellations=["gps"]).process(utc_timestamps=dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc))
+        SatelliteEmitters(constellations=["gps"]).process(
+            utc_timestamps=dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc)
+        )
     now = dt.datetime.now(tz=dt.timezone.utc)
     with pytest.raises(ValueError, match="one day before"):
         SatelliteEmitters(constellations=["gps"]).process(utc_timestamps=now)
@@ -126,18 +141,24 @@ def test_missing_sp3_files_raise_clearly(monkeypatch):
         SatelliteEmitters(constellations=["gps"]).process(utc_timestamps=TIMES)
 
 
-@pytest.mark.filterwarnings("ignore:.*dubious year", "ignore:.*polar motions", "ignore:.*IERS")  # 2029 is past the IERS tables
+@pytest.mark.filterwarnings(
+    "ignore:.*dubious year", "ignore:.*polar motions", "ignore:.*IERS"
+)  # 2029 is past the IERS tables
 def test_satellites_sgp4_cannot_propagate_are_dropped():
     emitters = SatelliteEmitters(constellations=["starlink"])
     states = emitters.process(utc_timestamps=TIMES)
     # years past their TLE epoch, the lowest satellites have decayed
-    with iers.conf.set_temp("iers_degraded_accuracy", "warn"):  # beyond the IERS predictions
+    with iers.conf.set_temp(
+        "iers_degraded_accuracy", "warn"
+    ):  # beyond the IERS predictions
         decayed = emitters.process(utc_timestamps=[EPOCH + dt.timedelta(days=3 * 365)])
     assert 0 < len(decayed) < len(states)
     assert set(decayed) <= set(emitters._tle_ids)  # also no longer propagated
 
 
 def test_missing_tle_files_raise_clearly(monkeypatch):
-    emitters = SatelliteEmitters(constellations=["starlink", "kuiper"])  # no Kuiper fixture
+    emitters = SatelliteEmitters(
+        constellations=["starlink", "kuiper"]
+    )  # no Kuiper fixture
     with pytest.raises(RuntimeError, match="kuiper.tle"):
         emitters.process(utc_timestamps=TIMES)

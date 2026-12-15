@@ -19,6 +19,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # PRs check out a detached merge commit; check out the branch so fixes can be pushed
+          ref: ${{ github.head_ref || github.ref }}
 
       # uv installs the .python-version interpreter itself; setup-python lacks builds for newer runner images
       - name: Install uv

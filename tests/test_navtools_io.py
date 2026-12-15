@@ -100,7 +100,10 @@ def test_paths_from_urls():
     parent = pl.Path("/downloads")
     url = "https://example.com/data/files/document.txt"
     assert path_from_url(url, parent) == parent / "document.txt"
-    assert path_from_url(url, parent, url_parent_depth=2) == parent / "data/files/document.txt"
+    assert (
+        path_from_url(url, parent, url_parent_depth=2)
+        == parent / "data/files/document.txt"
+    )
     with pytest.raises(ValueError):
         add_parents(parent, pl.Path("/a/b.txt"), nparents=5)
 
@@ -140,7 +143,7 @@ def test_aspn_decoder(tmp_path):
 
 # file_selection
 def test_file_helpers(tmp_path):
-    (tmp_path / "b.toml").write_text("x = 1\n")
+    (tmp_path / "b.toml").write_bytes(b"x = 1\n")  # write_text emits CRLF on Windows
     (tmp_path / "a.bin").write_bytes(b"\x00\x01")
     (tmp_path / "empty.txt").write_text("   \n")
     (tmp_path / "dir").mkdir()
@@ -151,18 +154,28 @@ def test_file_helpers(tmp_path):
     assert _preview_file(tmp_path / "b.toml") == "x = 1\n"
     assert "empty" in _preview_file(tmp_path / "empty.txt")
     assert "Error" in _preview_file(tmp_path / "nope")
-    assert _is_binary_file(tmp_path / "a.bin") and not _is_binary_file(tmp_path / "b.toml")
+    assert _is_binary_file(tmp_path / "a.bin") and not _is_binary_file(
+        tmp_path / "b.toml"
+    )
     assert _is_binary_file(tmp_path / "nope")
 
 
 @pytest.mark.parametrize(
     "keys, expected",
-    [("\r", "a.toml"), ("\x1b[B\r", "b.toml"), ("\x1b[B\x1b[A\r", "a.toml"), ("\x11", None)],
+    [
+        ("\r", "a.toml"),
+        ("\x1b[B\r", "b.toml"),
+        ("\x1b[B\x1b[A\r", "a.toml"),
+        ("\x11", None),
+    ],
 )
 def test_select_file(tmp_path, keys, expected):
     (tmp_path / "a.toml").write_text("a = 1\n")
     (tmp_path / "b.toml").write_text("b = 2\n")
-    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+    with (
+        create_pipe_input() as pipe,
+        create_app_session(input=pipe, output=DummyOutput()),
+    ):
         pipe.send_text(keys)
         result = select_file(str(tmp_path))
     assert result == (tmp_path / expected if expected else None)

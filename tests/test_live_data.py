@@ -14,7 +14,8 @@ from navsim.emitters import SatelliteEmitters
 from navtools.io import FileDownloader
 
 pytestmark = pytest.mark.skipif(
-    os.environ.get("NAVSUITE_LIVE_TESTS") != "1", reason="downloads live data; set NAVSUITE_LIVE_TESTS=1"
+    os.environ.get("NAVSUITE_LIVE_TESTS") != "1",
+    reason="downloads live data; set NAVSUITE_LIVE_TESTS=1",
 )
 
 
@@ -26,23 +27,37 @@ def online(monkeypatch, tmp_path):
         yield
 
 
-TODAY = dt.datetime.now(tz=dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-TLE_CONSTELLATIONS = [n for n, c in SatelliteEmitters.SUPPORTED_CONSTELLATIONS.items() if c.eph_format == "tle"]
+TODAY = dt.datetime.now(tz=dt.timezone.utc).replace(
+    hour=0, minute=0, second=0, microsecond=0
+)
+TLE_CONSTELLATIONS = [
+    n
+    for n, c in SatelliteEmitters.SUPPORTED_CONSTELLATIONS.items()
+    if c.eph_format == "tle"
+]
 
 
 def test_gps_sp3_is_live():
     # 3 days back, ESA's rapid orbits for the day before, of and after are all published
-    states = SatelliteEmitters(constellations=["gps"]).process(utc_timestamps=[TODAY - dt.timedelta(days=3)])
+    states = SatelliteEmitters(constellations=["gps"]).process(
+        utc_timestamps=[TODAY - dt.timedelta(days=3)]
+    )
     assert len(states) >= 24
 
 
 # CelesTrak's Eutelsat group is the GEO fleet, but navsim treats "eutelsat" as LEO and removes
 # every satellite above LEO altitude
-EUTELSAT_IS_GEO = pytest.mark.xfail(strict=True, reason="Eutelsat TLEs are GEO; navsim expects LEO")
+EUTELSAT_IS_GEO = pytest.mark.xfail(
+    strict=True, reason="Eutelsat TLEs are GEO; navsim expects LEO"
+)
 
 
 @pytest.mark.parametrize(
-    "constellation", [pytest.param(c, marks=EUTELSAT_IS_GEO) if c == "eutelsat" else c for c in TLE_CONSTELLATIONS]
+    "constellation",
+    [
+        pytest.param(c, marks=EUTELSAT_IS_GEO) if c == "eutelsat" else c
+        for c in TLE_CONSTELLATIONS
+    ],
 )
 def test_tles_are_live(constellation):
     """The newest daily TLE snapshot within a week downloads and propagates.
@@ -59,4 +74,6 @@ def test_tles_are_live(constellation):
             continue
         assert states
         return
-    pytest.fail(f"no {constellation} TLEs in celestrak-orbital-data for the last 7 days")
+    pytest.fail(
+        f"no {constellation} TLEs in celestrak-orbital-data for the last 7 days"
+    )

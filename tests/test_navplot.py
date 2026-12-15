@@ -38,12 +38,16 @@ def constellation(name, nsats=3, nepochs=4):
 def test_helpers():
     positions = np.arange(2 * 3 * 3, dtype=float).reshape(2, 3, 3)
     positions[0, 0] = np.nan
-    np.testing.assert_array_equal(_find_first_valid_positions(positions), [positions[0, 1], positions[1, 0]])
+    np.testing.assert_array_equal(
+        _find_first_valid_positions(positions), [positions[0, 1], positions[1, 0]]
+    )
 
     lines = _pyvista_lines_from_array(positions)
     assert lines.n_points == 6 and lines.n_lines == 2
 
-    single = NavplotConstellation("gps", positions={"G01": np.ones(3)}, velocities={"G01": np.ones(3)})
+    single = NavplotConstellation(
+        "gps", positions={"G01": np.ones(3)}, velocities={"G01": np.ones(3)}
+    )
     assert single.positions["G01"].shape == (1, 3)
 
 
@@ -52,7 +56,9 @@ def test_navplotter_keeps_the_focal_camera():
     plotter.plot_earth(focal_position=FOCAL, focal_position_name="Denver")
     camera = plotter.camera.position
 
-    plotter.plot_satellites([constellation("gps"), constellation("starlink")], include_labels=True)
+    plotter.plot_satellites(
+        [constellation("gps"), constellation("starlink")], include_labels=True
+    )
     plotter.plot_ecef()
     plotter.add_triad()
     assert plotter.camera.position == camera  # adding data must not re-plot the Earth
@@ -61,14 +67,20 @@ def test_navplotter_keeps_the_focal_camera():
 
 
 def test_plot_satellites_function():
-    plot_satellites([constellation("gps", nepochs=1)], focal_position=FOCAL, include_labels=True)
+    plot_satellites(
+        [constellation("gps", nepochs=1)], focal_position=FOCAL, include_labels=True
+    )
     plot_satellites([constellation("starlink")])
 
 
-@pytest.mark.parametrize("plot, data_class", [(igeoplot, GeoplotData), (legacy_igeoplot, LegacyGeoplotData)])
+@pytest.mark.parametrize(
+    "plot, data_class", [(igeoplot, GeoplotData), (legacy_igeoplot, LegacyGeoplotData)]
+)
 def test_igeoplot_writes_html(tmp_path, plot, data_class):
     lat, lon = np.array([37.6, 37.7, 37.8]), np.array([-122.4, -122.3, -122.2])
-    flight = data_class(label="flight", lat=lat, lon=lon, alt=np.zeros(3), time=np.arange(3.0))
+    flight = data_class(
+        label="flight", lat=lat, lon=lon, alt=np.zeros(3), time=np.arange(3.0)
+    )
     tall = data_class(label="tall", lat=lat * 1.01, lon=lon, color="red")
     plot([flight, tall], output_path=tmp_path)
     assert "flight" in (tmp_path / "interactive_geoplot.html").read_text()

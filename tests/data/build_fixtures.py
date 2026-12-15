@@ -25,9 +25,16 @@ EPOCH = dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc)
 SP3_WINDOWS = {  # file day -> kept epoch window
     "20263340000": (EPOCH - dt.timedelta(hours=2), EPOCH),
     "20263350000": (EPOCH, EPOCH + dt.timedelta(hours=2)),
-    "20263360000": (EPOCH + dt.timedelta(days=1), EPOCH + dt.timedelta(days=1, minutes=15)),
+    "20263360000": (
+        EPOCH + dt.timedelta(days=1),
+        EPOCH + dt.timedelta(days=1, minutes=15),
+    ),
 }
-TLES = {"starlink": (12, 30), "iridium-NEXT": (3, 10), "oneweb": (3, 10)}  # (visible, mask)
+TLES = {
+    "starlink": (12, 30),
+    "iridium-NEXT": (3, 10),
+    "oneweb": (3, 10),
+}  # (visible, mask)
 NOT_VISIBLE = 2  # per constellation
 
 

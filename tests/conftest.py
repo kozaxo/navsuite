@@ -28,7 +28,10 @@ def offline(monkeypatch):
     def download(self, url, **_):
         urls = [url] if isinstance(url, str) else url
         # the real downloader returns .gz files decompressed
-        names = [path_from_url(u, parent_path=pl.Path()).name.removesuffix(".gz") for u in urls]
+        names = [
+            path_from_url(u, parent_path=pl.Path()).name.removesuffix(".gz")
+            for u in urls
+        ]
         found = [DATA / name for name in names if (DATA / name).exists()]
         return found[0] if len(found) == 1 else found
 

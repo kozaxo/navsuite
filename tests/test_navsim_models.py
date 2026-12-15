@@ -1,7 +1,12 @@
 import numpy as np
 import pytest
 from astropy import units as u
-from astropy.coordinates import ITRS, TEME, CartesianDifferential, CartesianRepresentation
+from astropy.coordinates import (
+    ITRS,
+    TEME,
+    CartesianDifferential,
+    CartesianRepresentation,
+)
 from astropy.time import Time
 from conftest import EPOCH
 from navsim.channel import (
@@ -27,7 +32,11 @@ L1, L5 = 1575.42e6, 1176.45e6
 def test_klobuchar():
     el = np.radians([90.0, 30.0, 10.0])
     delay = compute_klobuchar_delay(
-        receiver_ecef=RX, azimuth_rad=np.zeros(3), elevation_rad=el, time_of_week_s=50400.0, fcarrier=L1
+        receiver_ecef=RX,
+        azimuth_rad=np.zeros(3),
+        elevation_rad=el,
+        time_of_week_s=50400.0,
+        fcarrier=L1,
     )
     assert np.all((delay > 1) & (delay < 50))  # meters, plausible daytime L1 delays
     assert np.all(np.diff(delay) > 0)  # lower elevation, longer slant path
@@ -45,7 +54,9 @@ def test_saastamoinen():
     assert low[0] > 5 * zenith[0]
 
     high = np.array(geodetic2ecef(lat=37.6, lon=-122.4, alt=20e3, deg=True))
-    out = compute_saastamoinen_delay(rx_ecef=np.array([RX, high, RX]), elevation_rad=np.array([1.0, 1.0, -0.1]))
+    out = compute_saastamoinen_delay(
+        rx_ecef=np.array([RX, high, RX]), elevation_rad=np.array([1.0, 1.0, -0.1])
+    )
     assert out[0] > 0 and out[1] == 0 and out[2] == 0  # too high, below horizon
     assert compute_saastamoinen_delay(rx_ecef=high, elevation_rad=1.0)[0] == 0
 
@@ -55,14 +66,22 @@ def test_carrier_to_noise():
     assert 40 < cn0 < 50  # typical GPS L1 C/N0 [dB-Hz]
     farther = compute_carrier_to_noise(range=4.04e7, transmit_eirp=26.8, fcarrier=L1)
     assert cn0 - farther == pytest.approx(20 * np.log10(2))
-    assert compute_carrier_to_noise(2.02e7, 26.8, L1, cn0_attenuation=3) == pytest.approx(cn0 - 3)
+    assert compute_carrier_to_noise(
+        2.02e7, 26.8, L1, cn0_attenuation=3
+    ) == pytest.approx(cn0 - 3)
 
 
 # clock
 def test_clock_states():
     bias, drift = compute_clock_states(h0=2e-25, h2=6e-25, T=1.0, nperiods=100)
     assert bias.shape == drift.shape == (100,)
-    assert set(NAVIGATION_CLOCKS) == {"low_quality_tcxo", "high_quality_tcxo", "ocxo", "rubidium", "cesium"}
+    assert set(NAVIGATION_CLOCKS) == {
+        "low_quality_tcxo",
+        "high_quality_tcxo",
+        "ocxo",
+        "rubidium",
+        "cesium",
+    }
 
     for kwargs in [dict(nperiods=0), dict(T=0.0), dict(h0=-1.0)]:
         with pytest.raises(ValueError):
@@ -71,9 +90,13 @@ def test_clock_states():
 
 def test_worse_clock_wanders_further():
     np.random.seed(0)
-    tcxo, _ = compute_clock_states(**_h(NAVIGATION_CLOCKS["low_quality_tcxo"]), T=1.0, nperiods=600)
+    tcxo, _ = compute_clock_states(
+        **_h(NAVIGATION_CLOCKS["low_quality_tcxo"]), T=1.0, nperiods=600
+    )
     np.random.seed(0)
-    rb, _ = compute_clock_states(**_h(NAVIGATION_CLOCKS["rubidium"]), T=1.0, nperiods=600)
+    rb, _ = compute_clock_states(
+        **_h(NAVIGATION_CLOCKS["rubidium"]), T=1.0, nperiods=600
+    )
     assert np.abs(tcxo).max() > 100 * np.abs(rb).max()
 
 
@@ -93,10 +116,14 @@ def test_tracking_loop_sigmas_shrink_with_cn0():
         assert np.all(sigma > 0) and np.all(np.diff(sigma) < 0)
 
 
-@pytest.mark.parametrize("spacing", [0.5, 0.1, 0.01])  # wide, narrow and very narrow correlator
+@pytest.mark.parametrize(
+    "spacing", [0.5, 0.1, 0.01]
+)  # wide, narrow and very narrow correlator
 @pytest.mark.parametrize("noncoherent", [True, False])
 def test_dll_sigma_branches(spacing, noncoherent):
-    sigma = compute_dll_sigma(np.array([30.0, 45.0]), correlator_spacing=spacing, noncoherent=noncoherent)
+    sigma = compute_dll_sigma(
+        np.array([30.0, 45.0]), correlator_spacing=spacing, noncoherent=noncoherent
+    )
     assert np.all(np.isfinite(sigma)) and sigma[0] > sigma[1]
 
 
@@ -109,28 +136,49 @@ def test_teme2itrf_matches_astropy():
     itrf_pos, itrf_vel = teme2itrf(time, teme_pos, teme_vel)
 
     teme = TEME(
-        CartesianRepresentation(teme_pos[0].T * u.km, differentials=CartesianDifferential(teme_vel[0].T * u.km / u.s)),
+        CartesianRepresentation(
+            teme_pos[0].T * u.km,
+            differentials=CartesianDifferential(teme_vel[0].T * u.km / u.s),
+        ),
         obstime=time,
     )
     itrs = teme.transform_to(ITRS(obstime=time))
-    np.testing.assert_allclose(itrf_pos[0], itrs.cartesian.xyz.to_value(u.km).T, atol=1e-6)
-    np.testing.assert_allclose(itrf_vel[0], itrs.velocity.d_xyz.to_value(u.km / u.s).T, atol=1e-6)
+    np.testing.assert_allclose(
+        itrf_pos[0], itrs.cartesian.xyz.to_value(u.km).T, atol=1e-6
+    )
+    np.testing.assert_allclose(
+        itrf_vel[0], itrs.velocity.d_xyz.to_value(u.km / u.s).T, atol=1e-6
+    )
 
     C = C_teme2itrf(time)
-    np.testing.assert_allclose(C @ C.transpose(0, 2, 1), np.broadcast_to(np.eye(3), C.shape), atol=1e-12)
+    np.testing.assert_allclose(
+        C @ C.transpose(0, 2, 1), np.broadcast_to(np.eye(3), C.shape), atol=1e-12
+    )
 
 
 # trajectories
 def test_trajectories():
     time, lat, lon, alt = load_sample_trajectory("flight_usa_sdx_01s_onego")
-    assert time[0] == 0 and np.all(np.diff(time) > 0) and lat.shape == lon.shape == alt.shape
+    assert (
+        time[0] == 0
+        and np.all(np.diff(time) > 0)
+        and lat.shape == lon.shape == alt.shape
+    )
 
-    moved = translate_trajectory(lat, lon, alt, lat0=10.0, lon0=20.0, alt0=0.0, deg=True)
-    assert np.degrees(moved.lat[0]) == pytest.approx(10.0) and np.degrees(moved.lon[0]) == pytest.approx(20.0)
+    moved = translate_trajectory(
+        lat, lon, alt, lat0=10.0, lon0=20.0, alt0=0.0, deg=True
+    )
+    assert np.degrees(moved.lat[0]) == pytest.approx(10.0) and np.degrees(
+        moved.lon[0]
+    ) == pytest.approx(20.0)
 
     pos, vel = interpolate_trajectory(time, lat, lon, alt, new_time=time[:10], deg=True)
-    expected = np.array(geodetic2ecef(lat=lat[:10], lon=lon[:10], alt=alt[:10], deg=True))
+    expected = np.array(
+        geodetic2ecef(lat=lat[:10], lon=lon[:10], alt=alt[:10], deg=True)
+    )
     np.testing.assert_allclose(np.array(pos), expected, atol=1e-6)
 
-    pos, vel, accel = interpolate_trajectory(time, lat, lon, alt, new_time=[time[-1] + 1], deg=True, include_accel=True)
+    pos, vel, accel = interpolate_trajectory(
+        time, lat, lon, alt, new_time=[time[-1] + 1], deg=True, include_accel=True
+    )
     assert np.isnan(pos.x[0])  # no extrapolation

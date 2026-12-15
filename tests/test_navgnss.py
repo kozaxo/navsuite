@@ -56,11 +56,17 @@ def test_range_and_range_rate():
 def test_range_rate_matches_finite_difference(nepochs):
     t = np.arange(nepochs, dtype=float)
     emitter_vel = np.array([1200.0, -3400.0, 560.0])
-    emitter_pos = RX + 2e7 * enu_to_ecef_direction(0.3, 0.2, 1) + t[:, None] * emitter_vel
+    emitter_pos = (
+        RX + 2e7 * enu_to_ecef_direction(0.3, 0.2, 1) + t[:, None] * emitter_vel
+    )
     rx = np.tile(RX, (nepochs, 1))
 
     rng, uv = compute_range_and_uv(rx_pos=rx, emitter_pos=emitter_pos)
-    rate = compute_range_rate(rx_vel=np.zeros((nepochs, 3)), emitter_vel=np.tile(emitter_vel, (nepochs, 1)), unit_vector=uv)
+    rate = compute_range_rate(
+        rx_vel=np.zeros((nepochs, 3)),
+        emitter_vel=np.tile(emitter_vel, (nepochs, 1)),
+        unit_vector=uv,
+    )
     assert uv.shape == (nepochs, 3)
     np.testing.assert_allclose((rate[:-1] + rate[1:]) / 2, np.diff(rng), atol=0.01)
 
@@ -95,7 +101,9 @@ def test_preprocessor_filters():
     with pytest.raises(RuntimeError):
         pre.filter_by_signal(signals=["LEO_KU"])
     with pytest.raises(RuntimeError):
-        ObservablePreprocessor(raw_observables=raw).filter_by_system(systems=["galileo"])
+        ObservablePreprocessor(raw_observables=raw).filter_by_system(
+            systems=["galileo"]
+        )
 
 
 # navigators
@@ -104,10 +112,16 @@ def synthetic_fix(rx_vel, biases, drifts):
     directions = [(0, 0, 1), (1, 0, 0.3), (-1, 0, 0.3), (0, 1, 0.3), (0, -1, 0.3),
                   (1, 1, 0.8), (-1, 1, 0.5), (1, -1, 0.6), (-1, -1, 0.4)]  # fmt: skip
     systems = np.array(["gps"] * 5 + ["galileo"] * 4)
-    sv_pos = np.array([RX + 2.2e7 * enu_to_ecef_direction(*d) / np.linalg.norm(d) for d in directions])
+    sv_pos = np.array(
+        [RX + 2.2e7 * enu_to_ecef_direction(*d) / np.linalg.norm(d) for d in directions]
+    )
     sv_vel = np.random.default_rng(1).normal(0, 3000, sv_pos.shape)
 
-    wnls = WNLS(WNLSConfiguration(reference_system="gps", is_weighted=True, include_velocity=True))
+    wnls = WNLS(
+        WNLSConfiguration(
+            reference_system="gps", is_weighted=True, include_velocity=True
+        )
+    )
     wnls._rx_pos = RX
     sv_pos_tx, sv_vel_tx = wnls._apply_sagnac_rotation(sv_pos, sv_vel)
     rng = compute_range(RX, sv_pos_tx)
@@ -134,7 +148,9 @@ def synthetic_fix(rx_vel, biases, drifts):
 def test_wnls_recovers_position_velocity_and_clocks(is_weighted):
     rx_vel = np.array([100.0, -50.0, 5.0])
     observables = synthetic_fix(rx_vel, biases=(150.0, -40.0), drifts=(2.0, -1.0))
-    config = WNLSConfiguration(reference_system="gps", is_weighted=is_weighted, include_velocity=True)
+    config = WNLSConfiguration(
+        reference_system="gps", is_weighted=is_weighted, include_velocity=True
+    )
     wnls = WNLS(config)
     wnls.update(observables=observables)
     wnls.update(observables=observables)  # later epochs must give the same answer
@@ -149,7 +165,11 @@ def test_wnls_recovers_position_velocity_and_clocks(is_weighted):
 def test_wnls_needs_reference_system(capsys):
     observables = synthetic_fix(np.zeros(3), biases=(0.0, 0.0), drifts=(0.0, 0.0))
     observables = observables.apply_indices(observables.system == "galileo")
-    wnls = WNLS(WNLSConfiguration(reference_system="gps", is_weighted=False, include_velocity=False))
+    wnls = WNLS(
+        WNLSConfiguration(
+            reference_system="gps", is_weighted=False, include_velocity=False
+        )
+    )
     wnls.update(observables=observables)
     assert "reference system is unavailable" in capsys.readouterr().out
     assert wnls.position.size == 0

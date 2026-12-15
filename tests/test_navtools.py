@@ -24,7 +24,10 @@ def test_datetime2gps_applies_leap_seconds():
 
     # the leap second at the end of 2016 makes one UTC second two GPS seconds
     seconds, _, _ = datetime2gps(
-        [dt.datetime(2016, 12, 31, 23, 59, 59, tzinfo=dt.timezone.utc), dt.datetime(2017, 1, 1, tzinfo=dt.timezone.utc)]
+        [
+            dt.datetime(2016, 12, 31, 23, 59, 59, tzinfo=dt.timezone.utc),
+            dt.datetime(2017, 1, 1, tzinfo=dt.timezone.utc),
+        ]
     )
     assert np.diff(seconds).tolist() == [2.0]
 
@@ -33,7 +36,9 @@ def test_datetime2gps_applies_leap_seconds():
 def test_datetime2gps_follows_future_leap_seconds():
     """A leap second added to the IERS table later is applied without code changes."""
     table = erfa.leap_seconds.get()
-    future = np.append(table, np.array([(2030, 1, table[-1]["tai_utc"] + 1)], dtype=table.dtype))
+    future = np.append(
+        table, np.array([(2030, 1, table[-1]["tai_utc"] + 1)], dtype=table.dtype)
+    )
     before = dt.datetime(2029, 12, 31, 23, 59, 59, tzinfo=dt.timezone.utc)
     after = dt.datetime(2030, 1, 1, tzinfo=dt.timezone.utc)
 
@@ -93,7 +98,9 @@ def test_parse_tle():
 
     # Iridium NEXT is inclined 86.4 deg
     assert parse_tle(DATA / "iridium-NEXT.tle", min_inclination=87) == {}
-    assert len(parse_tle(DATA / "iridium-NEXT.tle", min_inclination=-86)) == len(entries)
+    assert len(parse_tle(DATA / "iridium-NEXT.tle", min_inclination=-86)) == len(
+        entries
+    )
 
 
 def test_parse_sp3():
@@ -115,5 +122,11 @@ def test_enu_rotations_are_inverses():
     from navtools.conversions.coordinates import C_ecef2enu, C_enu2ecef
 
     C = C_ecef2enu(40.0, -75.0, deg=True)
-    np.testing.assert_allclose(C @ C_enu2ecef(np.radians(40.0), np.radians(-75.0)), np.eye(3), atol=1e-15)
-    np.testing.assert_allclose(C @ [0, 0, 1], [0, np.cos(np.radians(40.0)), np.sin(np.radians(40.0))], atol=1e-15)
+    np.testing.assert_allclose(
+        C @ C_enu2ecef(np.radians(40.0), np.radians(-75.0)), np.eye(3), atol=1e-15
+    )
+    np.testing.assert_allclose(
+        C @ [0, 0, 1],
+        [0, np.cos(np.radians(40.0)), np.sin(np.radians(40.0))],
+        atol=1e-15,
+    )
