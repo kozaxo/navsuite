@@ -1,7 +1,9 @@
 import asyncio
 import gzip
+import os
 import pathlib as pl
 import threading
+import time
 
 import aspn23_lcm
 import lcm
@@ -87,9 +89,9 @@ def test_expired_temp_directory_is_removed(monkeypatch, tmp_path):
     old = tmp_path / "navtools"
     old.mkdir()
     (old / "stale").touch()
-    # every directory counts as expired; backdating it with os.utime is flaky on Windows, where
-    # NTFS can apply the directory's own timestamp update from creating "stale" afterwards
-    monkeypatch.setattr(FileDownloader, "TEMP_DIRECTORY_EXPIRATION_DAYS", -1)
+    # well past the 1-day expiry: Windows' coarse datetime.now() can lag time.time() by ms
+    three_days_ago = time.time() - 3 * 86400
+    os.utime(old, (three_days_ago, three_days_ago))
 
     FileDownloader()
     assert old.is_dir() and not (old / "stale").exists()
