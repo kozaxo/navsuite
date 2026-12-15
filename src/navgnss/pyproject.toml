@@ -7,7 +7,7 @@ authors = [{ name = "Tanner Koza", email = "kozatanner@gmail.com" }]
 requires-python = ">= 3.10"
 
 dependencies = [
-    "navtools @ git+https://github.com/tannerkoza/navsuite.git#subdirectory=src/navtools",
+    "navtools @ git+https://github.com/kozaxo/navsuite.git#subdirectory=src/navtools",
 ]
 
 [build-system]

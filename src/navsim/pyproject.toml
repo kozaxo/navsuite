@@ -6,8 +6,8 @@ readme = "README.md"
 authors = [{ name = "Tanner Koza", email = "kozatanner@gmail.com" }]
 requires-python = ">= 3.10"
 dependencies = [
-    "navtools @ git+https://github.com/tannerkoza/navsuite.git#subdirectory=src/navtools",
-    "navgnss @ git+https://github.com/tannerkoza/navsuite.git#subdirectory=src/navgnss",
+    "navtools @ git+https://github.com/kozaxo/navsuite.git#subdirectory=src/navtools",
+    "navgnss @ git+https://github.com/kozaxo/navsuite.git#subdirectory=src/navgnss",
     "sgp4>=2.24",
     "tqdm>=4.67.1",
     "astropy>=6.1.7",

@@ -27,7 +27,7 @@ pip install uv
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/tannerkoza/navsuite.git
+git clone https://github.com/kozaxo/navsuite.git
 cd navsuite
 ```
 
@@ -191,7 +191,7 @@ uv sync
 
 ### Getting Help
 
-- Check the [navsuite issues](https://github.com/tannerkoza/navsuite/issues) for known problems
+- Check the [navsuite issues](https://github.com/kozaxo/navsuite/issues) for known problems
 - Refer to the [UV documentation](https://docs.astral.sh/uv/) for UV-specific questions
 - Review the contributing guidelines in the repository
 
@@ -201,7 +201,7 @@ Here are the most commonly used commands for navsuite development:
 
 ```bash
 # Initial setup
-git clone https://github.com/tannerkoza/navsuite.git
+git clone https://github.com/kozaxo/navsuite.git
 cd navsuite
 uv sync
 
